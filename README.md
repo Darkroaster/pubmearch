@@ -1,3 +1,5 @@
+[![MseeP.ai Security Assessment Badge](https://mseep.net/pr/darkroaster-pubmearch-badge.png)](https://mseep.ai/app/darkroaster-pubmearch)
+
 # PubMed Analysis MCP Server
 
 > **适用于PubMed的MCP server**：这是一个刚刚开发的项目，功能仍在完善中，欢迎各位提出建议和改进！
