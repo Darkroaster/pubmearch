@@ -65,6 +65,54 @@ class PubMedSearcher:
         self.results_dir.mkdir(parents=True, exist_ok=True)
         self.total_hits = 0
 
+    @property
+    def _options(self) -> dict:
+        options = {"db": "pubmed", "email": self.email, "tool": "pubmearch"}
+        if self.api_key:
+            options["api_key"] = self.api_key
+        return options
+
+    def search_ids(self, term: str, max_results: int) -> list[str]:
+        """Require a complete PMID set before computing a library delta."""
+        if not 1 <= max_results <= 10_000:
+            raise ValueError("max_results must be between 1 and 10000")
+        try:
+            with closing(Entrez.esearch(**self._options, term=term, retmax=max_results)) as handle:
+                result = Entrez.read(handle)
+            count = int(result["Count"])
+            ids = list(map(str, result["IdList"]))
+        except Exception as exc:
+            raise SearchError("PubMed ESearch failed. Check the query and connection.") from exc
+        if count > max_results:
+            raise SearchError(
+                f"{count} hits exceed max_results={max_results}. Narrow the query or "
+                "split the date range. No partial sync was saved."
+            )
+        if len(ids) != count or len(set(ids)) != count or any(
+            not re.fullmatch(r"[1-9][0-9]*", pmid) for pmid in ids
+        ):
+            raise SearchError("ESearch returned an incomplete or invalid PMID list.")
+        return ids
+
+    def fetch_ids(self, ids: list[str]) -> list[dict]:
+        """Fetch only selected records. Verify identity even if NCBI reorders a batch."""
+        articles = []
+        for start in range(0, len(ids), 100):
+            batch = ids[start:start + 100]
+            end = start + len(batch)
+            message = f"PubMed EFetch records {start + 1}-{end} of {len(ids)}"
+            try:
+                with closing(Entrez.efetch(**self._options, id=batch, retmode="xml")) as handle:
+                    records = Entrez.read(handle)["PubmedArticle"]
+                rows = [self._parse_pubmed_record(r) for r in records]
+            except Exception as exc:
+                raise SearchError(f"{message}: download or parsing failed.") from exc
+            by_id = {row["pmid"]: row for row in rows}
+            if len(rows) != len(batch) or set(by_id) != set(batch):
+                raise SearchError(f"{message}: received PMIDs do not match requested PMIDs.")
+            articles.extend(by_id[pmid] for pmid in batch)
+        return articles
+
     def search(self, advanced_search: str,
                date_range: tuple[str | None, str | None] | None = None,
                max_results: int = 1000) -> List[Dict[str, Any]]:
@@ -74,9 +122,7 @@ class PubMedSearcher:
             raise ValueError("max_results must be between 1 and 10000")
         term = build_query(advanced_search, date_range)
         # Pass identity per request rather than changing process-wide Entrez settings.
-        options = {"db": "pubmed", "email": self.email, "tool": "pubmearch"}
-        if self.api_key:
-            options["api_key"] = self.api_key
+        options = self._options
         try:
             with closing(Entrez.esearch(**options, term=term, retmax=0, usehistory="y")) as handle:
                 result = Entrez.read(handle)
@@ -145,6 +191,12 @@ class PubMedSearcher:
             elif "CollectiveName" in author:
                 authors.append(author["CollectiveName"])
         article_data["authors"] = authors
+        # Preserve structured names for citation export without changing the display list.
+        article_data["author_names"] = [
+            [str(a["LastName"]), str(a.get("ForeName") or a.get("Initials") or "")]
+            if "LastName" in a else [str(a["CollectiveName"]), ""]
+            for a in author_list if "LastName" in a or "CollectiveName" in a
+        ]
         
         # Extract journal information
         journal = article.get("Journal", {})
@@ -153,6 +205,9 @@ class PubMedSearcher:
         # Extract publication date
         pub_date = {}
         journal_issue = journal.get("JournalIssue", {})
+        article_data["volume"] = journal_issue.get("Volume", "")
+        article_data["issue"] = journal_issue.get("Issue", "")
+        article_data["pages"] = article.get("Pagination", {}).get("MedlinePgn", "")
         if "PubDate" in journal_issue:
             pub_date = journal_issue["PubDate"]
         
