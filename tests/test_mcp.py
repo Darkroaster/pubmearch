@@ -23,7 +23,7 @@ async def call(session, tool, **args):
     result = await session.call_tool(tool, arguments=args)
     assert not result.isError, result.content
     data = result.structuredContent or json.loads(result.content[0].text)
-    assert data["success"], data
+    assert data.get("success"), data
     return data
 
 
@@ -62,6 +62,10 @@ async def exercise(directory: Path, live: bool):
                 (directory / filename).write_text(json.dumps(data), encoding="utf-8")
             files = await call(session, "list_result_files")
             assert filename in files["files"]["recommended"]
+            counts = await call(session, "analyze_publication_count", filename=filename)
+            assert counts["article_count"] == 1
+            keywords = await call(session, "analyze_research_keywords", filename=filename)
+            assert keywords["article_count"] == 1
             report = await call(session, "generate_comprehensive_analysis", filename=filename)
             assert report["analysis"]["article_count"] == 1
             if not live:

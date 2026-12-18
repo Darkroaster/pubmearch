@@ -16,7 +16,7 @@ import asyncio
 import logging
 import os
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Optional
 
 from mcp.server.fastmcp import FastMCP
 
@@ -39,7 +39,7 @@ async def search_pubmed(
     end_date: Optional[str] = None,
     max_results: int = 1000,
     output_filename: Optional[str] = None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Search PubMed and save a JSON/TXT pair. Dates are inclusive YYYY/MM/DD.
 
     Supply either or both publication date bounds. max_results is 1 to 10000.
@@ -76,7 +76,7 @@ async def search_pubmed(
 
 
 @pubmearch.tool()
-async def list_result_files() -> Dict[str, Any]:
+async def list_result_files() -> dict[str, Any]:
     """Lists all available PubMed result files.
 
     Two types of files are returned:
@@ -110,7 +110,7 @@ async def list_result_files() -> Dict[str, Any]:
         }
 
 @pubmearch.tool()
-async def analyze_research_keywords(filename: str, top_n: int = 20, include_trends: bool = True) -> Dict[str, Any]:
+async def analyze_research_keywords(filename: str, top_n: int = 20, include_trends: bool = True) -> dict[str, Any]:
     """Analyze the research hotspots and trends in PubMed result files according keywords.
     
     Note: It is recommended to use JSON format files for better analysis results.
@@ -168,7 +168,7 @@ async def analyze_research_keywords(filename: str, top_n: int = 20, include_tren
         }
 
 @pubmearch.tool()
-async def analyze_publication_count(filename: str, months_per_period: int = 3) -> Dict[str, Any]:
+async def analyze_publication_count(filename: str, months_per_period: int = 3) -> dict[str, Any]:
     """Analyze publication counts over time from a PubMed results file.
     
     Note: It is recommended to use JSON format files for better analysis results.
@@ -228,7 +228,7 @@ async def generate_comprehensive_analysis(
     filename: str,
     top_keywords: int = 20,
     months_per_period: int = 3
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Generate a comprehensive analysis of a PubMed results file.
     
     Note: It is recommended to use JSON format files for better analysis results.
