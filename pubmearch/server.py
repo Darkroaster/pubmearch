@@ -12,51 +12,25 @@ Note:
     - Secondly, for results analysis, always use JSON format files.
 """
 
-import os
-import sys
-import subprocess
-import json
+import asyncio
 import logging
-import re
-from datetime import datetime
+import os
 from pathlib import Path
-from typing import Dict, List, Optional, Any, Union
+from typing import Any, Optional
 
-# Add parent directory to path to import PubMedSearcher from parent
-parent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.append(parent_dir)
-from .pubmed_searcher import PubMedSearcher
+from mcp.server.fastmcp import FastMCP
+
 from .analyzer import PubMedAnalyzer
+from .pubmed_searcher import PubMedSearcher, SearchError, result_stem
 
-# Import FastMCP
-from mcp.server.fastmcp import FastMCP, Context
-
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    handlers=[
-        logging.FileHandler(os.path.join(parent_dir, "pubmed_server.log")),
-        logging.StreamHandler()
-    ]
-)
 logger = logging.getLogger("pubmed-mcp-server")
-
-# make sure results directory exists
-now = datetime.now()
-time_string = now.strftime("%Y%m%d%H%M%S")
-results_dir = Path(__file__).resolve().parent / "results"
-os.makedirs(results_dir, exist_ok=True)
-logger.info(f"Results directory: {results_dir}")
-
-# Initialize analyzer
+results_dir = Path(os.getenv("PUBMEARCH_RESULTS_DIR") or Path(__file__).resolve().parent / "results")
 analyzer = PubMedAnalyzer(results_dir=results_dir)
-
-# Initialize MCP server
 pubmearch = FastMCP(
     "PubMed Analyzer",
-    description="MCP server for analyzing PubMed search results"
+    instructions="Search PubMed and analyze saved results. Prefer JSON files.",
 )
+
 
 @pubmearch.tool()
 async def search_pubmed(
@@ -65,100 +39,44 @@ async def search_pubmed(
     end_date: Optional[str] = None,
     max_results: int = 1000,
     output_filename: Optional[str] = None,
-) -> Dict[str, Any]:
-    try:
-        logger.info(f"Starting PubMed search with query: {advanced_search}")
-        NCBI_USER_EMAIL = os.getenv('NCBI_USER_EMAIL')
-        NCBI_USER_API_KEY = os.getenv('NCBI_USER_API_KEY')
+) -> dict[str, Any]:
+    """Search PubMed and save a JSON/TXT pair. Dates are inclusive YYYY/MM/DD.
 
-        if not NCBI_USER_EMAIL:
-            logger.error("Email not provided and NCBI_USER_EMAIL environment variable not set")
-            return {
-                "success": False,
-                "error": "Server configuration error: NCBI User Email is not set."
-            }
-        logger.info(f"Use email address: {NCBI_USER_EMAIL}")
-        
-        if NCBI_USER_API_KEY:
-            logger.info(f"Using API key from environment.")
-        else:
-            logger.warning(f"NCBI_USER_API_KEY environment variable not found. Proceeding without API key.")
-        
-        searcher = PubMedSearcher(email = NCBI_USER_EMAIL, api_key = NCBI_USER_API_KEY)
-        
-        # Create date range if dates are provided
-        # Note: The formats of start_date and end_date is always YYYY/MM/DD
-        date_range = None
-        if start_date or end_date:
-            # Validate date formats
-            date_pattern = re.compile(r'^\d{4}/\d{2}/\d{2}$')
-            if start_date and not date_pattern.match(start_date):
-                raise ValueError(f"Invalid start_date format: {start_date}. Must be YYYY/MM/DD")
-            if end_date and not date_pattern.match(end_date):
-                raise ValueError(f"Invalid end_date format: {end_date}. Must be YYYY/MM/DD")
-            
-            date_range = (start_date, end_date) if start_date and end_date else None
-        
-        # Perform search
-        records = searcher.search(
-            advanced_search=advanced_search,
-            date_range=date_range,
-            max_results=max_results
+    Supply either or both publication date bounds. max_results is 1 to 10000.
+    If truncated is true, the saved records are only a subset of total_hits.
+    """
+    try:
+        stem = result_stem(output_filename)
+        searcher = PubMedSearcher(results_dir=results_dir)
+        records = await asyncio.to_thread(
+            searcher.search, advanced_search, (start_date, end_date), max_results
         )
-        
         if not records:
-            logger.warning("No results found for the search criteria")
-            return {
-                "success": False,
-                "error": "No results found for the given criteria."
-            }
-        
-        # Export both TXT and JSON formats
-        if not output_filename:
-            base_filename = f"pubmed_results_{time_string}"
-            json_filename = f"{base_filename}.json"
-            txt_filename = f"{base_filename}.txt"
-        else:
-            # Remove any existing extension
-            base_filename = output_filename.rsplit('.', 1)[0] + f"_{time_string}"
-            json_filename = f"{base_filename}.json"
-            txt_filename = f"{base_filename}.txt"
-        
-        # Export both formats
-        json_path = os.path.abspath(searcher.export_to_json(records, json_filename))
-        txt_path = os.path.abspath(searcher.export_to_txt(records, txt_filename))
-        
-        # Verify if files were saved successfully
-        if not os.path.exists(json_path):
-            logger.error(f"Failed to create JSON file at {json_path}")
-            return {
-                "success": False,
-                "error": f"Failed to save JSON results file."
-            }
-            
-        logger.info(f"Successfully saved {len(records)} articles to JSON: {json_path}")
-        
+            return {"success": False, "error": "No results found for the given criteria.",
+                    "total_hits": 0, "article_count": 0, "truncated": False}
+
+        json_path = searcher.export_to_json(
+            records, f"{stem}.json", total_hits=searcher.total_hits
+        )
+        txt_path = searcher.export_to_txt(records, f"{stem}.txt")
         return {
             "success": True,
-            "message": f"Search completed successfully. Found {len(records)} articles.",
+            "message": f"Saved {len(records)} of {searcher.total_hits} PubMed results.",
             "json_file": os.path.basename(json_path),
             "txt_file": os.path.basename(txt_path),
             "note": "JSON files are recommended for AI model analysis.",
-            "article_count": len(records)
+            "article_count": len(records),
+            "total_hits": searcher.total_hits,
+            "truncated": len(records) < searcher.total_hits,
         }
-        
-    except ValueError as ve: 
-        logger.error(f"ValueError in search_pubmed: {str(ve)}", exc_info=True)
-        return {"success": False, "error": str(ve)}
-    except Exception as e:
-        logger.error(f"Error in search_pubmed: {str(e)}", exc_info=True)
-        return {
-            "success": False,
-            "error": f"Error during search: {str(e)}"
-        }
+    except (ValueError, SearchError) as exc:
+        return {"success": False, "error": str(exc)}
+    except OSError as exc:
+        return {"success": False, "error": f"Could not save search results: {exc}"}
+
 
 @pubmearch.tool()
-async def list_result_files() -> Dict[str, Any]:
+async def list_result_files() -> dict[str, Any]:
     """Lists all available PubMed result files.
 
     Two types of files are returned:
@@ -168,17 +86,7 @@ async def list_result_files() -> Dict[str, Any]:
     try:
         logger.info(f"Listing result files in: {results_dir}")
         
-        if not os.path.exists(results_dir):
-            logger.warning(f"Results directory does not exist: {results_dir}")
-            os.makedirs(results_dir, exist_ok=True)
-            logger.info(f"Created results directory: {results_dir}")
-            return {
-                "success": True,
-                "files": [],
-                "count": 0,
-                "directory": results_dir
-            }
-        
+        results_dir.mkdir(parents=True, exist_ok=True)
         # Get JSON and TXT files separately
         json_files = [f for f in os.listdir(results_dir) if f.endswith('.json')]
         txt_files = [f for f in os.listdir(results_dir) if f.endswith('.txt')]
@@ -190,7 +98,7 @@ async def list_result_files() -> Dict[str, Any]:
                 "alternative": txt_files    # TXT files (alternative)
             },
             "count": len(json_files) + len(txt_files),
-            "directory": results_dir,
+            "directory": str(results_dir),
             "note": "Always use JSON files first."
         }
     except Exception as e:
@@ -198,11 +106,11 @@ async def list_result_files() -> Dict[str, Any]:
         return {
             "success": False,
             "error": str(e),
-            "directory": results_dir if 'results_dir' in locals() else "unknown"
+            "directory": str(results_dir)
         }
 
 @pubmearch.tool()
-async def analyze_research_keywords(filename: str, top_n: int = 20, include_trends: bool = True) -> Dict[str, Any]:
+async def analyze_research_keywords(filename: str, top_n: int = 20, include_trends: bool = True) -> dict[str, Any]:
     """Analyze the research hotspots and trends in PubMed result files according keywords.
     
     Note: It is recommended to use JSON format files for better analysis results.
@@ -260,7 +168,7 @@ async def analyze_research_keywords(filename: str, top_n: int = 20, include_tren
         }
 
 @pubmearch.tool()
-async def analyze_publication_count(filename: str, months_per_period: int = 3) -> Dict[str, Any]:
+async def analyze_publication_count(filename: str, months_per_period: int = 3) -> dict[str, Any]:
     """Analyze publication counts over time from a PubMed results file.
     
     Note: It is recommended to use JSON format files for better analysis results.
@@ -320,7 +228,7 @@ async def generate_comprehensive_analysis(
     filename: str,
     top_keywords: int = 20,
     months_per_period: int = 3
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Generate a comprehensive analysis of a PubMed results file.
     
     Note: It is recommended to use JSON format files for better analysis results.
@@ -376,6 +284,12 @@ async def generate_comprehensive_analysis(
             "error": str(e)
         }
 
-if __name__ == "__main__":
-    os.makedirs(results_dir, exist_ok=True)
+
+def main() -> None:
+    """Entry point for both pubmearch_mcp and python -m pubmearch.server."""
+    results_dir.mkdir(parents=True, exist_ok=True)
     pubmearch.run()
+
+
+if __name__ == "__main__":
+    main()

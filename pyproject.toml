@@ -1,25 +1,28 @@
 [project]
 name = "pubmearch" 
-version = "0.1.0" # 版本号
+version = "0.2.0" # 版本号
 description = "MCP server for analyzing PubMed search results" 
 authors = [{ name="Skyler Jiang", email="skyleristyping@gmail.com" }] 
 readme = "README.md" 
 requires-python = ">=3.10" 
 
 dependencies = [
-    "mcp[cli]", 
-    "fastapi", 
-    "biopython", 
-    "python-dotenv", 
-    "uvicorn",
-    "pydantic",
-    "matplotlib",
-    "pandas"
+    "mcp>=1.12,<2",
+    "biopython>=1.83",
 ]
 
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
 [project.scripts]
-pubmearch_mcp = "pubmearch.server:main" # 指向您服务器启动函数的位置
+pubmearch_mcp = "pubmearch.server:main"
 
 [build-system]
-requires = ["setuptools", "wheel"] # 构建项目所需的工具
+requires = ["setuptools>=77"] # 构建项目所需的工具
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["pubmearch"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

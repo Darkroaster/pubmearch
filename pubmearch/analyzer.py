@@ -8,12 +8,41 @@ This module provides analysis functionality for PubMed search results,
 including research hotspots, trends, and publication statistics.
 """
 
+import json
 import os
 import re
-import json
-from datetime import datetime
 from collections import Counter, defaultdict
-from typing import Dict, List, Optional, Tuple, Any, Union
+from datetime import datetime
+from typing import Any, Dict, List, Tuple
+
+_MONTHS = {name: index for index, name in enumerate(
+    "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".lower().split(), 1
+)}
+
+
+def _parse_date(value: str) -> datetime | int | None:
+    """Return a date, a year for imprecise records, or None for invalid dates."""
+    fields = (value or "").split()
+    if not fields or not re.fullmatch(r"[0-9]{4}", fields[0]):
+        return None
+    year = int(fields[0])
+    if year == 0:
+        return None
+    if len(fields) == 1:
+        return year
+    if len(fields) == 2 and "-" in fields[1]:
+        months = fields[1].lower().split("-")
+        if len(months) == 2 and all(m in _MONTHS for m in months) and _MONTHS[months[0]] <= _MONTHS[months[1]]:
+            return year
+        return None
+    if len(fields) > 3:
+        return None
+    month = fields[1]
+    try:
+        number = int(month) if month.isdigit() else _MONTHS[month.lower()]
+        return datetime(year, number, int(fields[2]) if len(fields) == 3 else 1)
+    except (KeyError, ValueError, OverflowError):
+        return None
 
 
 class PubMedAnalyzer:
@@ -67,7 +96,7 @@ class PubMedAnalyzer:
                 line = lines[i].strip()
                 
                 # New article marker
-                if line.startswith("Article ") and "-" * 10 in lines[i+1]:
+                if line.startswith("Article ") and i + 1 < len(lines) and "-" * 10 in lines[i+1]:
                     if current_article:
                         articles.append(current_article)
                     current_article = {
@@ -81,7 +110,7 @@ class PubMedAnalyzer:
                         "doi": ""
                     }
                     section = None
-                    i += 2  # Skip the separator line
+                    i += 1  # The loop increment also advances one line.
                 
                 # Section headers
                 elif line.startswith("Title: "):
@@ -126,189 +155,77 @@ class PubMedAnalyzer:
         return articles
 
     def extract_publication_dates(self, articles: List[Dict[str, Any]]) -> List[Tuple[str, datetime]]:
-        """
-        Extract and parse publication dates from articles.
-        
-        Args:
-            articles: List of article dictionaries
-            
-        Returns:
-            List of tuples containing (article_title, publication_date)
-        """
-        publication_dates = []
-        
-        for article in articles:
-            date_str = article.get("publication_date", "")
-            
-            # Try different formats
-            parsed_date = None
-            
-            # Format: YYYY MMM
-            if re.match(r"^\d{4} [A-Za-z]{3}$", date_str):
-                try:
-                    parsed_date = datetime.strptime(date_str, "%Y %b")
-                except ValueError:
-                    pass
-            
-            # Format: YYYY MMM DD
-            elif re.match(r"^\d{4} [A-Za-z]{3} \d{1,2}$", date_str):
-                try:
-                    parsed_date = datetime.strptime(date_str, "%Y %b %d")
-                except ValueError:
-                    pass
-            
-            # Format: YYYY MMM-MMM
-            elif re.match(r"^\d{4} [A-Za-z]{3}-[A-Za-z]{3}$", date_str):
-                try:
-                    # Just use the first month
-                    month_part = date_str.split(" ")[1].split("-")[0]
-                    parsed_date = datetime.strptime(f"{date_str.split(' ')[0]} {month_part}", "%Y %b")
-                except (ValueError, IndexError):
-                    pass
-            
-            # Format: YYYY
-            elif re.match(r"^\d{4}$", date_str):
-                try:
-                    parsed_date = datetime.strptime(date_str, "%Y")
-                except ValueError:
-                    pass
-            
-            if parsed_date:
-                publication_dates.append((article.get("title", ""), parsed_date))
-        
-        return publication_dates
-    
-    def analyze_research_keywords(self, articles: List[Dict[str, Any]], top_n: int = 20, include_trends: bool = True) -> Dict[str, Any]:
-        """
-        Analyze research hotspots and trends based on keyword frequencies.
-        
-        Args:
-            articles: List of article dictionaries
-            top_n: Number of top keywords to include
-            include_trends: Bool indicating whether to include trend analysis, default True.
-            
-        Returns:
-            Dictionary with analysis results
-        """
-        # Extract all keywords
-        all_keywords = []
-        for article in articles:
-            all_keywords.extend(article.get("keywords", []))
-        
-        # Count keyword frequencies
-        keyword_counts = Counter(all_keywords)
-        
-        # Get top keywords
-        top_keywords = keyword_counts.most_common(top_n)
-        
-        # Organize articles by keyword
+        """Keep the existing interface for articles with month-level precision."""
+        return [
+            (article.get("title", ""), date)
+            for article in articles
+            if isinstance(date := _parse_date(article.get("publication_date")), datetime)
+        ]
+
+    def analyze_research_keywords(self, articles: List[Dict[str, Any]], top_n: int = 20,
+                                  include_trends: bool = True) -> Dict[str, Any]:
+        """Count keyword occurrences and date each article independently."""
+        if top_n < 1:
+            raise ValueError("top_n must be positive")
+        counts = Counter(kw for article in articles for kw in article.get("keywords", []))
+        top = dict(counts.most_common(top_n))
         keyword_articles = defaultdict(list)
+        monthly = defaultdict(Counter)
+        excluded = 0
+        fields = ("title", "authors", "journal", "publication_date", "pmid", "doi")
         for article in articles:
-            article_keywords = article.get("keywords", [])
-            for kw in article_keywords:
-                if kw in dict(top_keywords):
-                    keyword_articles[kw].append({
-                        "title": article.get("title", ""),
-                        "authors": article.get("authors", []),
-                        "journal": article.get("journal", ""),
-                        "publication_date": article.get("publication_date", ""),
-                        "pmid": article.get("pmid", ""),
-                        "doi": article.get("doi", "")  
-                    })
-        
-        # Prepare results
-        results = {
-            "top_keywords": [{"keyword": kw, "count": count} for kw, count in top_keywords],
-            "keyword_articles": {kw: articles for kw, articles in keyword_articles.items()}
-        }
-        
-        # 如果需要趋势分析
-        if include_trends:
-            # 提取发布日期
-            pub_dates = self.extract_publication_dates(articles)
-            
-            # 按月份分组
-            monthly_keyword_counts = defaultdict(lambda: defaultdict(int))
-            
-            for article in articles:
-                date_str = article.get("publication_date", "")
-                article_keywords = article.get("keywords", [])
-                
-                # 尝试解析日期
-                parsed_date = None
-                for title, date in pub_dates:
-                    if title == article.get("title", ""):
-                        parsed_date = date
-                        break
-                
-                if parsed_date:
-                    month_key = parsed_date.strftime("%Y-%m")
-                    for kw in article_keywords:
-                        if kw in dict(top_keywords):
-                            monthly_keyword_counts[month_key][kw] += 1
-            
-            # 转换为可排序格式并按日期排序
-            sorted_months = sorted(monthly_keyword_counts.keys())
-            
-            # 准备趋势数据
-            trend_data = {
-                "months": sorted_months,
-                "keywords": [kw for kw, _ in top_keywords],
-                "counts": []
-            }
-            
-            for keyword, _ in top_keywords:
-                keyword_trend = []
-                for month in sorted_months:
-                    keyword_trend.append(monthly_keyword_counts[month][keyword])
-                trend_data["counts"].append({
-                    "keyword": keyword,
-                    "monthly_counts": keyword_trend
+            keywords = [kw for kw in article.get("keywords", []) if kw in top]
+            for kw in keywords:
+                keyword_articles[kw].append({
+                    key: article.get(key, [] if key == "authors" else "") for key in fields
                 })
-            
-            results["trends"] = trend_data
-        
-        return results
-    
-    def analyze_publication_count(self, articles: List[Dict[str, Any]], months_per_period: int = 3) -> Dict[str, Any]:
-        """
-        Analyze publication counts over time.
-        
-        Args:
-            articles: List of article dictionaries
-            months_per_period: Number of months to group by
-            
-        Returns:
-            Dictionary with publication count analysis
-        """
-        # Extract publication dates
-        pub_dates = self.extract_publication_dates(articles)
-        
-        # Group by period
-        period_counts = defaultdict(int)
-        
-        for _, date in pub_dates:
-            # Calculate period key based on months_per_period
-            year = date.year
-            month = date.month
-            period = (month - 1) // months_per_period
-            period_key = f"{year}-P{period+1}"  # 1-indexed periods
-            
-            period_counts[period_key] += 1
-        
-        # Sort periods chronologically
-        sorted_periods = sorted(period_counts.keys())
-        
-        # Prepare result
+            if include_trends:
+                date = _parse_date(article.get("publication_date"))
+                if isinstance(date, datetime):
+                    monthly[date.strftime("%Y-%m")].update(keywords)
+                else:
+                    excluded += 1
+
         results = {
-            "periods": sorted_periods,
-            "counts": [period_counts[period] for period in sorted_periods],
-            "months_per_period": months_per_period,
-            "total_publications": len(pub_dates)
+            "top_keywords": [{"keyword": kw, "count": count} for kw, count in top.items()],
+            "keyword_articles": dict(keyword_articles),
         }
-        
+        if include_trends:
+            months = sorted(monthly)
+            results["trends"] = {
+                "months": months,
+                "keywords": list(top),
+                "counts": [
+                    {"keyword": kw, "monthly_counts": [monthly[m][kw] for m in months]}
+                    for kw in top
+                ],
+                "excluded_date_count": excluded,
+            }
         return results
-    
+
+    def analyze_publication_count(self, articles: List[Dict[str, Any]],
+                                  months_per_period: int = 3) -> Dict[str, Any]:
+        """Group by calendar periods, excluding dates coarser than the report."""
+        if not 1 <= months_per_period <= 12:
+            raise ValueError("months_per_period must be between 1 and 12")
+        counts = Counter()
+        for article in articles:
+            date = _parse_date(article.get("publication_date"))
+            if isinstance(date, datetime):
+                counts[date.year, (date.month - 1) // months_per_period + 1] += 1
+            elif isinstance(date, int) and months_per_period == 12:
+                counts[date, 1] += 1
+
+        periods = sorted(counts)
+        total = sum(counts.values())
+        return {
+            "periods": [f"{year}-P{period}" for year, period in periods],
+            "counts": [counts[key] for key in periods],
+            "months_per_period": months_per_period,
+            "total_publications": total,
+            "excluded_date_count": len(articles) - total,
+        }
+
     def generate_comprehensive_analysis(self, filepath: str, top_keywords: int = 20,
                                      months_per_period: int = 3) -> Dict[str, Any]:
         """

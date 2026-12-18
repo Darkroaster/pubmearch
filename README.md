@@ -1,109 +1,94 @@
-# PubMed Analysis MCP Server
+# Pubmearch · PubMed Analysis MCP Server
 
-> **适用于PubMed的MCP server**：这是一个刚刚开发的项目，功能仍在完善中，欢迎各位提出建议和改进！
-> 
-> **Note**: This is a newly developed project with features still being refined. Suggestions and improvements are welcome!
+通过 MCP 检索 PubMed，保存文献并分析关键词和发文趋势。支持 Python 3.10+ 和 stdio。
+Search PubMed, save results, and analyze keyword and publication trends over MCP stdio. Requires Python 3.10+.
 
-一个专业的PubMed医学文献分析MCP服务器，帮助科研人员快速洞察医学研究动态。
+## 安装与运行 / Install and run
 
-A professional MCP server for analyzing PubMed medical literature to help researchers quickly gain insights into medical research dynamics.
-
-## 功能特点 / Features
-
-- **文献检索 / Literature Retrieval**: 支持PubMed高级检索语法，可设置日期范围和结果数量。/ Supports PubMed advanced search syntax with date filtering.
-
-- **热点分析 / Hotspot Analysis**: 统计关键词频率，识别热门研究方向，汇总相关文献。/ Analyzes keyword frequencies to identify popular research areas.
-
-- **趋势追踪 / Trend Tracking**: 追踪关键词随时间的频率变化，揭示研究趋势演变。/ Tracks keyword changes over time to reveal evolving research trends.
-
-- **发文统计 / Publication Count**: 提供灵活的时间周期设置，分析文献数量变化。/ Analyzes publication volume changes with customizable time periods.
-
-- **全面报告 / Comprehensive Reports**: 一键生成包含热点、趋势和统计的分析报告。/ Generates complete reports with customizable parameters.
-
-## MCP工具 / MCP Tools
-
-### 1. search_pubmed
-搜索PubMed并保存结果。/ Search PubMed and save results.
-
-主要参数 / Key parameters:
-一般而言不需要显性设置，与大模型沟通即可。/ Generally, no need to set explicitly, communicate with large models.
-- `advanced_search`: PubMed搜索查询（必填，与高级检索语法相同）/ PubMed search query (required, same as advanced search syntax)
-- `start_date`: 开始日期（格式：YYYY/MM/DD）/ Start date (format: YYYY/MM/DD)
-- `end_date`: 结束日期（格式：YYYY/MM/DD）/ End date (format: YYYY/MM/DD)
-- `max_results`: 最大结果数（默认：1000）/ Maximum results (default: 1000)
-
-### 2. list_result_files
-列出可用的结果文件。/ List available result files.
-
-### 3. analyze_research_keywords
-分析研究热点以及研究趋势。/ Analyze research hotspots and research trends.
-主要参数 / Key parameters:
-- `top_n`: 分析的关键词数量（默认：20）/ Number of keywords (default: 20)
-
-### 4. analyze_publication_count
-分析发文数量。/ Analyze publication counts.
-
-### 5. generate_comprehensive_analysis
-生成全面分析报告。/ Generate comprehensive analysis.
-
-## Trae使用示例 / Example for Trae
-*Between us... when I use the same model, Cursor makes me feel like I'm the one not making sense. Trae, on the other hand, just gets me. Seriously great IDE!*
-
-### 安装依赖 / Install Dependencies
-推荐使用uv虚拟环境。/ Recommend using uv virtual environment.  
-uv：[访问uv repo](https://github.com/astral-sh/uv) 
+在项目根目录运行以下命令。Run from the repository root.
 
 ```bash
-# pyproject.toml 目录下：
-uv pip install -e .
+python -m venv .venv
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+# macOS / Linux: source .venv/bin/activate
+python -m pip install -e .
 ```
 
-### Write mcp.json
-Merge the following configuration in mcp.json (for Windows):
+检索需要设置 `NCBI_USER_EMAIL`。如有 [NCBI API key](https://www.ncbi.nlm.nih.gov/account/)，可通过 `NCBI_USER_API_KEY` 提供。
+Set a contact email for NCBI searches. An API key is optional. Keep credentials out of version control.
+
+如果使用 [uv](https://github.com/astral-sh/uv)，也可在仓库根目录运行 `uv run python -m pubmearch.server`。现有的 `uv run --directory <project-root> -m pubmearch.server` 配置仍可使用。
+For uv users, the existing module-based launch command remains available.
+
+在 MCP 客户端中使用已安装的 `pubmearch_mcp`。下例是 Windows 配置，请替换为实际路径与邮箱。
+Use absolute paths and your own address. On macOS/Linux the executable is `.venv/bin/pubmearch_mcp`.
+
 ```json
 {
-  "mcpServers": {
-    "pubmearch": {
-      "command": "cmd",
-      "args": [
-        "/c",
-        "uv",
-        "run",
-        "--directory",
-        "path/to/project/root/directory",  // The folder where the pubmearch folder is located
-        "-m",
-        "pubmearch.server"
-      ],
-      "env": {
-        "NCBI_USER_EMAIL": "youremailaddress@email.com",
-        "NCBI_USER_API_KEY": "your_api_key"
-      }
-    }
-  }
+  "mcpServers": {
+    "pubmearch": {
+      "command": "C:/projects/pubmearch/.venv/Scripts/pubmearch_mcp.exe",
+      "env": {
+        "NCBI_USER_EMAIL": "researcher@example.org",
+        "PUBMEARCH_RESULTS_DIR": "C:/projects/pubmearch/results"
+      }
+    }
+  }
 }
 ```
 
-### PubMed API key获取 / Get PubMed API key
-1. 登录PubMed网站。/ Log in to PubMed.
-2. 点击右上角的头像，选择“ Account Settings”。/ Click on your profile picture and select " Account Settings".
-3. 向下滚动到“API Keys”部分，点击“Create API Key”。/ Scroll down to the "API Keys" section and click "Create API Key".
+也可用 `python -m pubmearch.server` 启动。未指定 `PUBMEARCH_RESULTS_DIR` 时继续使用包内的 `pubmearch/results`。建议将结果放在虚拟环境外的可写目录。
+The module entry point still works. Set a writable directory outside the virtual environment to retain results across reinstalls. The default remains the package's `results` directory.
 
-### LLM prompt (Agent mode)
-**推荐使用高级检索语法**。/ **Use advanced search syntax**. 
-- Help me analyze the research hotspots on prostate cancer immunotherapy in the past three months. The advanced search query is ((prostat*[Title/Abstract]) AND (cancer[Title/Abstract])) AND (immu*[Title/Abstract]).  
-- 帮我分析一下近三个月前列腺癌免疫治疗的研究热点，检索词为((prostat*[Title/Abstract]) AND (cancer[Title/Abstract])) AND (immu*[Title/Abstract]).
+## 工具 / Tools
 
+| 工具 / Tool | 参数与用途 / Parameters and behavior |
+| --- | --- |
+| `search_pubmed` | `advanced_search` 必填。可选 `start_date`、`end_date`、`max_results`（默认 1000，范围 1–10000）、`output_filename`（文件名前缀）。Save a unique JSON/TXT pair per query. |
+| `list_result_files` | 列出结果文件。List saved JSON and TXT files. |
+| `analyze_research_keywords` | `filename`、`top_n=20`、`include_trends=true`。Count keyword occurrences and show monthly changes. |
+| `analyze_publication_count` | `filename`、`months_per_period=3`（1–12）。Group publication counts within each calendar year. |
+| `generate_comprehensive_analysis` | `filename`、`top_keywords=20`、`months_per_period=3`。Combine both analyses. |
 
-## 注意事项 / Notes
+### 示例 / Example
 
-- 请遵循NCBI的API使用政策。/ Follow NCBI usage policies. 
-- 结果文件保存在`pubmearch/results`目录，日志位于`pubmed_server.log`。/ Results saved in `pubmearch/results` directory, logs in `pubmed_server.log`.
-- 本人平时学业繁忙，项目可能会有延迟。/ I am busy with my studies, the project may be delayed.
+> 用 `(Prostatic Neoplasms[MeSH Terms]) AND (Immunotherapy[MeSH Terms])` 检索 2025 年的论文，最多保存 150 篇。先报告总命中数和实际保存数，再用返回的 JSON 文件按月统计发文量，并说明有多少篇无法按月归类。
 
-## 贡献 / Contributions
+```json
+{
+  "advanced_search": "(Prostatic Neoplasms[MeSH Terms]) AND (Immunotherapy[MeSH Terms])",
+  "start_date": "2025/01/01",
+  "end_date": "2025/12/31",
+  "max_results": 150
+}
+```
 
-欢迎通过Issue或Pull Request贡献改进。/ Contributions are welcome via Issues or Pull Requests.
+将检索返回的 `json_file` 作为后续工具的 `filename`。Use the returned JSON file name as input to analysis tools.
+
+## v0.2.0 统计口径 / Interpreting results
+
+- 起止日期均包含当天，可只填一端。使用 `YYYY/MM/DD`，缺失的起点或终点分别补为 1000/01/01 或 3000/12/31。Publication date bounds are inclusive and individually optional.
+- `total_hits` 是总命中数，`article_count` 是实际保存数。`truncated=true` 表示达到了数量上限，分析只代表保存的子集。A capped search is a subset. Check these fields in the tool response or JSON metadata before interpreting trends.
+- 批次下载失败、篇数不足、缺少 PMID 或 PMID 重复时，检索报错，整次检索不导出。仅解析 PubMed 期刊论文记录，含图书条目的批次可能无法完成。A failed or incomplete batch aborts the search before export. Book records are not supported.
+- 统计使用期刊卷期的出版日期。仅有年份或同年月份区间的文献计入年度统计，月度、季度等统计会排除这类记录。`excluded_date_count` 报告无法归入当前时间段的篇数。Year-only and same-year month ranges count only toward annual totals. Unknown dates are excluded. Only observed periods appear.
+- 关键词仍合并 MeSH 和作者关键词，按出现次数统计。无有效日期的论文仍参与总体词频计算。Keyword counts combine MeSH and author keywords and may count a term twice in one paper. They are not normalized by publication volume.
+
+## 测试 / Tests
+
+激活虚拟环境后安装测试依赖。The default suite runs offline and starts an installed MCP server as a subprocess.
+
+```bash
+python -m pip install -e ".[test]"
+python -m pytest -q
+```
+
+如需联网验证，先设置 `NCBI_USER_EMAIL` 与 `PUBMEARCH_LIVE=1`，再运行下列命令。该用例通过 MCP 查询一篇指定论文并核对 PMID。
+To opt into the live check, set both variables above. It requests PMID 31452104 and verifies the saved record.
+
+```bash
+python -m pytest -q tests/test_mcp.py::test_pubmed_via_stdio
+```
 
 ## 许可证 / License
 
-[MIT](https://github.com/Darkroaster/pubmearch/blob/main/LICENSE)
+[MIT](LICENSE)
