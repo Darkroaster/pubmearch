@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -36,12 +37,20 @@ def test_zotero_import(format, tmp_path):
     )
     with urlopen(request, timeout=30) as response:
         records = json.load(response)
-    assert len(records) == len(expected)
-    indexed = {record["DOI"].lower(): record for record in records}
+    # Zotero maps each RIS N1 field to a separate child note.
+    papers = [r for r in records if r["itemType"] == "journalArticle"]
+    notes = [r for r in records if r["itemType"] == "note"]
+    assert len(papers) == len(expected)
+    assert len(notes) == (len(expected) if format == "ris" else 0)
+    assert len(papers) + len(notes) == len(records)
+    indexed = {record["DOI"].lower(): record for record in papers}
     assert set(indexed) == {r["doi"] for r in expected.values()}
     for pmid, row in expected.items():
         item = indexed[row["doi"]]
-        assert item["itemType"] == "journalArticle"
         assert item["title"].rstrip(".") == row["title"].rstrip(".")
-        assert pmid in item["url"]
+        assert item["url"] == f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/"
         assert item["creators"][0]["lastName"] == row["authors"][0].split()[0]
+        if format == "ris":
+            children = [note for note in notes if note["parentItem"] == item["key"]]
+            assert len(children) == 1
+            assert re.search(rf"PMID:\s*{pmid}\b", children[0]["note"])
