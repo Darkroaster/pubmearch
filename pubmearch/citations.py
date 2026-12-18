@@ -123,7 +123,13 @@ def export(library, directory: Path, format: str, run_id=None, new_only=False):
                 count += 1
             if format == "json":
                 temp.write('],"metadata":')
-                json.dump({"article_count": count, "run_id": run_id, "new_only": new_only}, temp)
+                metadata = {"article_count": count, "run_id": run_id, "new_only": new_only}
+                if run_id is not None:
+                    source = library.run_info(run_id)
+                    metadata["source_run"] = source
+                    if not new_only and source["truncated"]:
+                        metadata.update(total_hits=source["total_hits"], truncated=True)
+                json.dump(metadata, temp, ensure_ascii=False)
                 temp.write("}\n")
         if count:
             Path(temp.name).replace(out)

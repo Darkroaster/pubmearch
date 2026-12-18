@@ -235,6 +235,44 @@ def test_json_analysis_and_repeat_import(api, tmp_path):
     assert asyncio.run(server.list_articles(limit=1, offset=1))["articles"] == []
 
 
+def test_late_identifier_pair_links_without_rewriting_history(library, tmp_path):
+    path = tmp_path / "source.json"
+    original = library.import_json(
+        save(path, article("91"), article("", "10.1000/abc", abstract="AI"))
+    )
+    linked = library.import_json(save(path, article("91", "10.1000/abc")))
+    assert linked["linked_count"] == 1 and linked["new_count"] == 0
+    assert library.history()["library_count"] == 1
+    assert len(list(library.records(original["run_id"]))) == 2
+    assert list(library.records()) == [article("91", "10.1000/abc", abstract="AI")]
+    assert not library.import_json(save(path, article("", "10.1000/ABC")))["inserted_count"]
+
+
+def test_linked_identifiers_in_same_file(library, tmp_path):
+    result = library.import_json(
+        save(
+            tmp_path / "a.json",
+            article("99"),
+            article("", "10.1000/test"),
+            article("99", "10.1000/test"),
+        )
+    )
+    assert result["inserted_count"] == result["article_count"] == result["new_count"] == 1
+    assert result["duplicate_count"] == 2
+
+
+def test_truncated_import_preserves_coverage_and_provenance(library, tmp_path):
+    original = library.import_json(
+        save(tmp_path / "limited.json", article("5"), total_hits=1200, truncated=True)
+    )
+    out = citations.export(library, tmp_path, "json", original["run_id"])
+    path = tmp_path / out["filename"]
+    info = json.loads(path.read_text(encoding="utf-8"))["metadata"]
+    assert info["total_hits"] == 1200 and info["truncated"]
+    assert info["source_run"] == original
+    assert library.import_json(path)["truncated"]
+
+
 def test_invalid_list_length(api, tmp_path):
     api.esearch.side_effect = None
     api.esearch.return_value.data = {"Count": "2", "IdList": ["1"]}

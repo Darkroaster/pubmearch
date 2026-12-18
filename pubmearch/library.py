@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS versions (
 );
 CREATE TABLE IF NOT EXISTS articles (
     id INTEGER PRIMARY KEY, pmid TEXT UNIQUE, doi TEXT,
+    merged_into INTEGER REFERENCES articles(id),
     version_id INTEGER NOT NULL REFERENCES versions(id),
     CHECK (pmid IS NOT NULL OR doi IS NOT NULL)
 );
@@ -59,23 +60,41 @@ def normalize(row: dict) -> dict:
     return {**row, "pmid": pmid, "doi": doi}
 
 
-def _store(db, row, refresh):
+def _metadata(db, article):
+    return json.loads(
+        db.execute("SELECT data FROM versions WHERE id=?", (article["version_id"],)).fetchone()[0]
+    )
+
+
+def _store(db, row, refresh, aliases):
     """Resolve one identity and retain immutable metadata for previous runs."""
     data = normalize(row)
     pmid, doi = data["pmid"], data["doi"]
     match = db.execute("SELECT * FROM articles WHERE pmid=?", (pmid,)).fetchone()
+    if match and len(row) == 1 and pmid:
+        return match["id"], False, False
     conflict = False
+    related = None
     if doi:
-        candidates = db.execute("SELECT * FROM articles WHERE doi=?", (doi,)).fetchall()
+        candidates = db.execute(
+            "SELECT * FROM articles WHERE doi=? AND merged_into IS NULL", (doi,)
+        ).fetchall()
         if not pmid and len(candidates) > 1:
             raise ValueError(f"Ambiguous DOI {doi} has multiple PMIDs. Supply the PMID.")
         if not match and len(candidates) == 1 and (not pmid or not candidates[0]["pmid"]):
             match = candidates[0]
+        elif match and not match["doi"] and len(candidates) == 1 and not candidates[0]["pmid"]:
+            # An incoming pair connects two previously separate, incomplete identities.
+            # Retain the DOI-only row for older snapshots, not for current exports.
+            secondary = candidates[0]
+            related = _metadata(db, secondary)
+            aliases[secondary["id"]] = match["id"]
+            db.execute(
+                "UPDATE articles SET merged_into=? WHERE id=?", (match["id"], secondary["id"])
+            )
         conflict = any(item["pmid"] and pmid and item["pmid"] != pmid for item in candidates)
     if match:
-        old = json.loads(
-            db.execute("SELECT data FROM versions WHERE id=?", (match["version_id"],)).fetchone()[0]
-        )
+        old = _metadata(db, match)
         if doi and match["doi"] and match["doi"] != doi:
             conflict = True
         # Imports only fill gaps. An explicit PubMed refresh can replace nonempty fields.
@@ -83,6 +102,10 @@ def _store(db, row, refresh):
         for key, value in data.items():
             if value and (refresh or not old.get(key)):
                 merged[key] = value
+        if related:
+            for key, value in related.items():
+                if value and not merged.get(key):
+                    merged[key] = value
         if merged == old:
             return match["id"], False, conflict
         data = merged
@@ -113,7 +136,16 @@ class Library:
             db.execute("PRAGMA foreign_keys=ON")
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version == 0:
-                db.executescript(_SCHEMA)
+                db.execute("BEGIN IMMEDIATE")
+                if db.execute("PRAGMA user_version").fetchone()[0] == 0:
+                    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table'").fetchone():
+                        raise ValueError(
+                            "Choose an empty database or an existing Pubmearch library"
+                        )
+                    for statement in _SCHEMA.split(";"):
+                        if statement.strip():
+                            db.execute(statement)
+                db.commit()
             elif version != 1:
                 raise ValueError("Unsupported Pubmearch database version")
             with db:
@@ -170,19 +202,31 @@ class Library:
                         (kind, source),
                     )
                 }
-            members = {}
-            inserted = conflicts = 0
+            identities = []
+            created_ids = set()
+            aliases = {}
+            conflicts = 0
             for row in rows:
-                item, created, conflict = _store(db, row, refresh)
-                inserted += created
+                item, created, conflict = _store(db, row, refresh, aliases)
+                if created:
+                    created_ids.add(item)
                 conflicts += conflict
-                members.setdefault(item, item not in seen if kind == "pubmed" else created)
+                identities.append(item)
+            for secondary, target in aliases.items():
+                if secondary not in created_ids:
+                    created_ids.discard(target)
+                created_ids.discard(secondary)
+            members = {}
+            for identity in identities:
+                item = aliases.get(identity, identity)
+                members[item] = item not in seen if kind == "pubmed" else item in created_ids
             stats = {
                 "total_hits": total,
                 "received_count": len(rows),
                 "article_count": len(members),
                 "new_count": sum(members.values()),
-                "inserted_count": inserted,
+                "inserted_count": len(created_ids),
+                "linked_count": len(aliases),
                 "duplicate_count": len(rows) - len(members),
                 "doi_conflicts": conflicts,
                 "fetched_count": fetched,
@@ -207,13 +251,17 @@ class Library:
             }
 
     def repeat_term(self, run_id: int):
+        info = self.run_info(run_id)
+        if info["kind"] != "pubmed":
+            raise ValueError("Use a PubMed run_id from library_history")
+        return info["source"]
+
+    def run_info(self, run_id):
         with self.connect() as db:
-            row = db.execute(
-                "SELECT source FROM runs WHERE id=? AND kind='pubmed'", (run_id,)
-            ).fetchone()
+            row = db.execute("SELECT * FROM runs WHERE id=?", (run_id,)).fetchone()
             if row is None:
-                raise ValueError("Use a PubMed run_id from library_history")
-            return row["source"]
+                raise ValueError("Unknown run_id")
+            return _run_info(row)
 
     def history(self, limit=20, offset=0):
         _page(limit, offset)
@@ -222,18 +270,11 @@ class Library:
                 "SELECT * FROM runs ORDER BY id DESC LIMIT ? OFFSET ?", (limit, offset)
             )
             return {
-                "library_count": db.execute("SELECT count(*) FROM articles").fetchone()[0],
+                "library_count": db.execute(
+                    "SELECT count(*) FROM articles WHERE merged_into IS NULL"
+                ).fetchone()[0],
                 "run_count": db.execute("SELECT count(*) FROM runs").fetchone()[0],
-                "runs": [
-                    {
-                        "run_id": r["id"],
-                        "created_utc": r["created_utc"],
-                        "kind": r["kind"],
-                        "source": r["source"],
-                        **json.loads(r["stats"]),
-                    }
-                    for r in rows
-                ],
+                "runs": [_run_info(row) for row in rows],
             }
 
     def records(self, run_id=None, new_only=False, limit=None, offset=0):
@@ -243,7 +284,7 @@ class Library:
         with self.connect() as db:
             if run_id is None:
                 sql = """SELECT v.data FROM articles a JOIN versions v ON a.version_id=v.id
-                         ORDER BY a.id"""
+                         WHERE a.merged_into IS NULL ORDER BY a.id"""
                 params = ()
             else:
                 if not db.execute("SELECT 1 FROM runs WHERE id=?", (run_id,)).fetchone():
@@ -257,6 +298,16 @@ class Library:
                 params += (limit, offset)
             for row in db.execute(sql, params):
                 yield json.loads(row[0])
+
+
+def _run_info(row):
+    return {
+        "run_id": row["id"],
+        "created_utc": row["created_utc"],
+        "kind": row["kind"],
+        "source": row["source"],
+        **json.loads(row["stats"]),
+    }
 
 
 def _page(limit, offset):
