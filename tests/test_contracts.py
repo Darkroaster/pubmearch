@@ -215,6 +215,30 @@ def test_failures_leave_session_usable(tmp_path):
     asyncio.run(asyncio.wait_for(check_errors(tmp_path), 60))
 
 
+def test_storage_errors_and_recovery(tmp_path):
+    async def exercise():
+        directory = tmp_path / "results"
+        async with replay(directory) as (session, tools):
+            # Simulate unavailable storage without platform-dependent permission changes.
+            directory.rmdir()
+            directory.touch()
+            for name in ("list_result_files", "library_history"):
+                reply = await session.call_tool(name, arguments={})
+                assert reply.isError
+                failure = reply.structuredContent
+                assert failure and failure["success"] is False and failure["error"].strip()
+                assert json.loads(reply.content[0].text) == failure
+                Draft202012Validator(tools[name].outputSchema).validate(failure)
+
+            directory.unlink()
+            listing = await session.call_tool("list_result_files", arguments={})
+            assert not listing.isError and listing.structuredContent["count"] == 0
+            history = await session.call_tool("library_history", arguments={})
+            assert not history.isError and history.structuredContent["library_count"] == 0
+
+    asyncio.run(asyncio.wait_for(exercise(), 60))
+
+
 CASES = [
     json.loads(line)
     for line in (Path(__file__).parent / "fixtures" / "agent_tasks.jsonl")

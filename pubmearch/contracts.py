@@ -44,6 +44,7 @@ class Files(Success):
     files: FileGroups
     count: int
     directory: str
+    note: str
 
 
 class Run(BaseModel):
