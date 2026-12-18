@@ -1,6 +1,6 @@
 [project]
 name = "pubmearch" 
-version = "0.2.0" # 版本号
+version = "0.3.0"
 description = "MCP server for analyzing PubMed search results" 
 authors = [{ name="Skyler Jiang", email="skyleristyping@gmail.com" }] 
 readme = "README.md" 
@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=8"]
+test = ["pytest>=8", "rispy>=0.9,<1", "bibtexparser>=1.4,<2"]
 
 [project.scripts]
 pubmearch_mcp = "pubmearch.server:main"

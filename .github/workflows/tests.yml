@@ -2,7 +2,7 @@ name: Pubmearch tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, "codex/pubmearch-0.3.0"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -33,3 +33,12 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install ".[test]"
       - run: python -m pytest -q
+      - name: Verify a single PubMed article and a repeat sync through MCP
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/pubmearch-0.3.0' && matrix.os == 'ubuntu-latest' && matrix.python == '3.13' && contains(github.event.head_commit.message, '[live-sync]')
+        shell: python
+        run: |
+          import os, subprocess, sys, tomllib
+          from pathlib import Path
+          project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+          env = dict(os.environ, NCBI_USER_EMAIL=project["authors"][0]["email"], PUBMEARCH_LIVE="1")
+          subprocess.run([sys.executable, "-m", "pytest", "-q", "tests/test_mcp.py::test_live_sync_via_stdio"], env=env, check=True)

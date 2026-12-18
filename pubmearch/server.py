@@ -7,29 +7,120 @@ PubMed Analysis MCP Server
 This module implements an MCP server for analyzing PubMed search results,
 providing tools to identify research hotspots, trends, and publication statistics.
 
-Note:
-    - Firstly, always use search_pubmed pubmearch.tool to generate new results.
-    - Secondly, for results analysis, always use JSON format files.
+Use sync_pubmed for durable tracking and search_pubmed for standalone files.
 """
 
 import asyncio
 import logging
 import os
+import sqlite3
 from pathlib import Path
 from typing import Any, Optional
 
 from mcp.server.fastmcp import FastMCP
 
+from . import citations
 from .analyzer import PubMedAnalyzer
-from .pubmed_searcher import PubMedSearcher, SearchError, result_stem
+from .library import Library
+from .pubmed_searcher import PubMedSearcher, SearchError, build_query, result_stem
 
 logger = logging.getLogger("pubmed-mcp-server")
 results_dir = Path(os.getenv("PUBMEARCH_RESULTS_DIR") or Path(__file__).resolve().parent / "results")
 analyzer = PubMedAnalyzer(results_dir=results_dir)
 pubmearch = FastMCP(
     "PubMed Analyzer",
-    instructions="Search PubMed and analyze saved results. Prefer JSON files.",
+    instructions="Use sync_pubmed to track a query. Export JSON for analysis or RIS for Zotero.",
 )
+
+
+def _library():
+    default = results_dir if os.getenv("PUBMEARCH_RESULTS_DIR") else Path.home() / ".pubmearch"
+    return Library(Path(os.getenv("PUBMEARCH_DB_PATH") or default / "library.sqlite3"))
+
+
+async def _library_call(operation):
+    try:
+        result = await asyncio.to_thread(operation)
+        return {"success": True, **result}
+    except (ValueError, OSError, sqlite3.Error, SearchError) as exc:
+        return {"success": False, "error": str(exc)}
+
+
+@pubmearch.tool()
+async def sync_pubmed(
+    advanced_search: str | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
+    max_results: int = 1000,
+    repeat_run_id: int | None = None,
+    refresh: bool = False,
+) -> dict[str, Any]:
+    """Sync a complete PubMed query or repeat a previous run including its date filters.
+
+    Provide either advanced_search (optional YYYY/MM/DD bounds) or repeat_run_id.
+    max_results (1-10000) is a safety limit. Exceeding it saves nothing.
+    Fetch only missing PMIDs unless refresh is true. new_count is first seen for
+    this query and inserted_count is first added to the library. Keep the run_id.
+    """
+    def sync():
+        library = _library()
+        if repeat_run_id is not None:
+            if any(x is not None for x in (advanced_search, start_date, end_date)):
+                raise ValueError("Use repeat_run_id alone or supply a new query with dates")
+            term = library.repeat_term(repeat_run_id)
+        else:
+            term = build_query(advanced_search or "", (start_date, end_date))
+        searcher = PubMedSearcher(results_dir=results_dir)
+        return library.sync(searcher, term, max_results, refresh)
+
+    return await _library_call(sync)
+
+
+@pubmearch.tool()
+async def import_results(filename: str) -> dict[str, Any]:
+    """Import a saved Pubmearch JSON file by name, deduplicating on PMID then DOI."""
+    def load():
+        path = (results_dir / filename).resolve()
+        if (path.parent != results_dir.resolve() or path.name != filename
+                or path.suffix.lower() != ".json"):
+            raise ValueError("Choose a JSON file name in the results directory")
+        return _library().import_json(path)
+
+    return await _library_call(load)
+
+
+@pubmearch.tool()
+async def library_history(limit: int = 20, offset: int = 0) -> dict[str, Any]:
+    """List successful syncs and imports newest first, with queries, UTC times and counts."""
+    return await _library_call(lambda: _library().history(limit, offset))
+
+
+@pubmearch.tool()
+async def list_articles(
+    run_id: int | None = None, new_only: bool = False, limit: int = 20, offset: int = 0
+) -> dict[str, Any]:
+    """Browse library citations or a run snapshot. new_only needs run_id. Limit 1-100."""
+    def browse():
+        records = _library().records(run_id, new_only, limit, offset)
+        fields = ("pmid", "doi", "title", "authors", "journal", "publication_date")
+        rows = [{k: row.get(k, [] if k == "authors" else "") for k in fields} for row in records]
+        return {"articles": rows, "count": len(rows), "offset": offset}
+
+    return await _library_call(browse)
+
+
+@pubmearch.tool()
+async def export_library(
+    format: str = "ris", run_id: int | None = None, new_only: bool = False
+) -> dict[str, Any]:
+    """Save ris or bibtex for Zotero, or json for analysis. Default is the whole library.
+
+    Use run_id for that run's snapshot. new_only selects first hits for that query
+    or newly inserted imports. Empty selections return count zero and no file.
+    """
+    return await _library_call(lambda: citations.export(
+        _library(), results_dir, format.lower(), run_id, new_only
+    ))
 
 
 @pubmearch.tool()
