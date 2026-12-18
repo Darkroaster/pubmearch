@@ -66,6 +66,7 @@ def api(tmp_path, monkeypatch, library):
 
     client.efetch.side_effect = fetch
     monkeypatch.setattr(pubmed_searcher, "Entrez", client)
+    monkeypatch.setattr(pubmed_searcher, "require_network", lambda stage: None)
     return client
 
 

@@ -19,11 +19,9 @@ from uuid import uuid4
 
 from Bio import Entrez
 
+from .errors import SearchError, request_error, require_network
+
 logger = logging.getLogger(__name__)
-
-
-class SearchError(RuntimeError):
-    """An upstream failure or incomplete result set, never an empty search."""
 
 
 def result_stem(name: str | None = None) -> str:
@@ -76,13 +74,14 @@ class PubMedSearcher:
         """Require a complete PMID set before computing a library delta."""
         if not 1 <= max_results <= 10_000:
             raise ValueError("max_results must be between 1 and 10000")
+        require_network("PubMed ESearch")
         try:
             with closing(Entrez.esearch(**self._options, term=term, retmax=max_results)) as handle:
                 result = Entrez.read(handle)
             count = int(result["Count"])
             ids = list(map(str, result["IdList"]))
         except Exception as exc:
-            raise SearchError("PubMed ESearch failed. Check the query and connection.") from exc
+            raise request_error("PubMed ESearch", exc) from None
         if count > max_results:
             raise SearchError(
                 f"{count} hits exceed max_results={max_results}. Narrow the query or "
@@ -101,12 +100,13 @@ class PubMedSearcher:
             batch = ids[start:start + 100]
             end = start + len(batch)
             message = f"PubMed EFetch records {start + 1}-{end} of {len(ids)}"
+            require_network(message)
             try:
                 with closing(Entrez.efetch(**self._options, id=batch, retmode="xml")) as handle:
                     records = Entrez.read(handle)["PubmedArticle"]
                 rows = [self._parse_pubmed_record(r) for r in records]
             except Exception as exc:
-                raise SearchError(f"{message}: download or parsing failed.") from exc
+                raise request_error(message, exc) from None
             by_id = {row["pmid"]: row for row in rows}
             if len(rows) != len(batch) or set(by_id) != set(batch):
                 raise SearchError(f"{message}: received PMIDs do not match requested PMIDs.")
@@ -123,6 +123,7 @@ class PubMedSearcher:
         term = build_query(advanced_search, date_range)
         # Pass identity per request rather than changing process-wide Entrez settings.
         options = self._options
+        require_network("PubMed ESearch")
         try:
             with closing(Entrez.esearch(**options, term=term, retmax=0, usehistory="y")) as handle:
                 result = Entrez.read(handle)
@@ -131,7 +132,7 @@ class PubMedSearcher:
                 return []
             history = {"WebEnv": result["WebEnv"], "query_key": result["QueryKey"]}
         except Exception as exc:
-            raise SearchError("PubMed ESearch failed. Check the query and connection.") from exc
+            raise request_error("PubMed ESearch", exc) from None
 
         target = min(self.total_hits, max_results)
         articles = []
@@ -139,6 +140,7 @@ class PubMedSearcher:
         for start in range(0, target, 100):
             size = min(100, target - start)
             message = f"PubMed EFetch records {start + 1}-{start + size} of {target}"
+            require_network(message)
             try:
                 with closing(Entrez.efetch(
                     **options, **history, retstart=start, retmax=size, retmode="xml"
@@ -156,7 +158,7 @@ class PubMedSearcher:
             except SearchError:
                 raise
             except Exception as exc:
-                raise SearchError(f"{message}: download or parsing failed.") from exc
+                raise request_error(message, exc) from None
         return articles
 
     def _parse_pubmed_record(self, record: Dict) -> Dict[str, Any]:

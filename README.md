@@ -72,5 +72,5 @@ python3 -m venv .venv
 | 限制检索篇数 | 将 `max_results` 设为所需篇数。单次检索超限时只保存部分结果，同步超限时会停止且不入库。 |
 | 调整保存位置 | 在 `env` 里修改 `PUBMEARCH_RESULTS_DIR`。设置后，数据库默认存放在该目录，可用 `PUBMEARCH_DB_PATH` 单独指定数据库文件。 |
 | 客户端连不上 | 检查 `command` 指向的文件是否存在。重启客户端后，让助手调用 `list_result_files`。返回空列表也表示连接成功。 |
-| 能连接但检索失败 | 检查 `NCBI_USER_EMAIL` 和网络连接。可选填 `NCBI_USER_API_KEY`。正常的零命中不会生成文件。 |
+| 能连接但检索失败 | 检查 `NCBI_USER_EMAIL` 和 MCP 进程的联网权限。若返回 `network_disabled`，可[离线导入 PubMed 的 .nbib 文件](docs/reference.md#offline)。正常的零命中不会生成文件。 |
 | 月度篇数少于年度篇数 | 缺少月份的论文仍可计入年度统计。`excluded_date_count` 会报告本次排除的篇数。 |

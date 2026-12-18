@@ -6,7 +6,7 @@ from pathlib import Path
 
 from Bio import Entrez
 
-from pubmearch import server
+from pubmearch import pubmed_searcher, server
 
 HERE = Path(__file__).parent
 IDS = list(json.loads((HERE / "expected.json").read_text(encoding="utf-8")))
@@ -43,6 +43,7 @@ if __name__ == "__main__":
     from Bio.Entrez import Parser
 
     Parser.urlopen = offline
+    pubmed_searcher.require_network = lambda stage: None
     Entrez.esearch = search
     Entrez.efetch = fetch
     Entrez.read = read

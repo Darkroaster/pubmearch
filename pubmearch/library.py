@@ -7,6 +7,8 @@ from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .nbib import read_nbib
+
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS versions (
     id INTEGER PRIMARY KEY, data TEXT NOT NULL
@@ -174,6 +176,11 @@ class Library:
             raise ValueError("Incomplete download. Sync was not saved.")
         rows = [fresh.get(p, {"pmid": p}) for p in ids]
         return self._save("pubmed", term, rows, len(ids), len(fetched), refresh)
+
+    def import_nbib(self, path: Path):
+        rows = read_nbib(path)
+        # The file may contain only a selection. Never infer a live query or delta.
+        return self._save("import", path.name, rows, len(rows), 0, False)
 
     def import_json(self, path: Path):
         payload = json.loads(path.read_text(encoding="utf-8-sig"))

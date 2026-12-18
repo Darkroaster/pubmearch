@@ -72,5 +72,5 @@ Expect one match and two new files in the results directory, one JSON and one TX
 | Limit the number of results | Set `max_results`. Above that limit a search saves a subset, while a sync stops before adding any records. |
 | Choose a storage location | Set `PUBMEARCH_RESULTS_DIR` in `env`. The database defaults to that directory when set. Use `PUBMEARCH_DB_PATH` to specify a separate database file. |
 | Client cannot connect | Check the executable path in `command`. Restart the client and call `list_result_files`. An empty list still confirms the connection. |
-| Search fails | Check `NCBI_USER_EMAIL` and network access. `NCBI_USER_API_KEY` is optional. A successful search with zero matches creates no files. |
+| Search fails | Check `NCBI_USER_EMAIL` and the MCP process's network access. For `network_disabled`, [import a PubMed .nbib file offline](docs/reference.md#offline). A successful search with zero matches creates no files. |
 | Monthly totals fall short of annual totals | Papers with only a year count toward annual totals. Check `excluded_date_count` for the number omitted from the requested time periods. |
