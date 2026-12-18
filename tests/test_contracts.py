@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import pytest
+from coverage import Coverage
 from jsonschema import Draft202012Validator
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -69,9 +70,14 @@ INPUTS = {
 
 @asynccontextmanager
 async def replay(directory):
+    args = [str(Path(__file__).parent / "fixtures" / "stdio_replay.py")]
+    if Coverage.current() is not None:
+        # MCP supplies a filtered environment. Start coverage in the child explicitly
+        # so pytest-cov can combine its data with the in-process tests.
+        args = ["-m", "coverage", "run", "--parallel-mode", *args]
     params = StdioServerParameters(
         command=sys.executable,
-        args=[str(Path(__file__).parent / "fixtures" / "stdio_replay.py")],
+        args=args,
         env={
             "PUBMEARCH_RESULTS_DIR": str(directory),
             "NCBI_USER_EMAIL": "test@example.org",

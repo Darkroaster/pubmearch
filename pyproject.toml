@@ -34,7 +34,6 @@ testpaths = ["tests"]
 [tool.coverage.run]
 source_pkgs = ["pubmearch"]
 branch = true
-patch = ["subprocess"]
 sigterm = true
 
 [tool.coverage.paths]
