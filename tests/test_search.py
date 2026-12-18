@@ -130,7 +130,9 @@ def test_search_error_distinct_from_empty(api):
     failed = search()
     assert not failed["success"]
     assert "ESearch" in failed["error"]
-    assert failed["error"] != empty["error"]
+    assert empty["success"] and empty["total_hits"] == empty["article_count"] == 0
+    assert empty["json_file"] is empty["txt_file"] is None
+    assert "error" not in empty
     api.efetch.assert_not_called()
 
 

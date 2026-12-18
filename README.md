@@ -103,21 +103,56 @@ Use the actual run IDs from your responses. Repeat a PubMed run, export only its
 - 统计使用期刊卷期的出版日期。仅有年份或同年月份区间的文献计入年度统计，月度、季度等统计会排除这类记录。`excluded_date_count` 报告无法归入当前时间段的篇数。Year-only and same-year month ranges count only toward annual totals. Unknown dates are excluded. Only observed periods appear.
 - 关键词仍合并 MeSH 和作者关键词，按出现次数统计。无有效日期的论文仍参与总体词频计算。Keyword counts combine MeSH and author keywords and may count a term twice in one paper. They are not normalized by publication volume.
 
+## v0.3.1 工具响应 / Tool responses
+
+本版需要 Python 3.10+、MCP Python SDK 1.25 至 1.x 和 Pydantic 2.11 至 2.x。升级后重新安装项目以更新依赖。原有 10 个工具的名称和默认参数保持不变。
+Reinstall the package when upgrading. Each tool advertises input and output JSON Schemas. The SDK minimum is 1.25.0 for annotated, validated `CallToolResult` responses.
+
+| 场景 / Case | 客户端处理 / Client behavior |
+| --- | --- |
+| 成功 / Success | 读取 `structuredContent` 中的 `success=true` 和工具字段。The same object is serialized as JSON in the first text block. |
+| 空检索 / Zero hits | `search_pubmed` 返回 `isError=false`、`success=true`、`article_count=0`。两个文件名为 null，不生成文件。Check the count before opening a file. |
+| 工具执行失败 / Execution failure | `isError=true`。可预期的业务错误同时保留 `success=false`、`error`。Check the MCP error flag before reading output fields. |
+| 参数不符合 Schema / Invalid arguments | SDK 可能在执行前拒绝请求，此时可只有错误文本。Read the first text block if structured content is absent. |
+
 ## 测试 / Tests
 
-激活虚拟环境后安装测试依赖。The default suite runs offline and starts an installed MCP server as a subprocess.
+激活虚拟环境后安装测试依赖。默认测试无需 NCBI 邮箱或密钥，包含已安装的 stdio 命令、10 个 MCP 工具的契约检查，以及 [6 条固定 XML 样本](tests/fixtures/README.md) 的解析与统计回归。
+The default suite runs offline. The test-only replay server replaces NCBI transport and keeps the actual MCP, parsing, database and export code.
 
 ```bash
 python -m pip install -e ".[test]"
 python -m pytest -q
 ```
 
-如需联网验证，先设置 `NCBI_USER_EMAIL` 与 `PUBMEARCH_LIVE=1`，再运行下列命令。该用例通过 MCP 查询一篇指定论文并核对 PMID。
-To opt into the live check, set both variables above. It requests PMID 31452104 and verifies the saved record.
+如需联网验收，先在当前进程环境中设置 `NCBI_USER_EMAIL` 和 `PUBMEARCH_LIVE=1`。六篇用例检查真实检索、同步与去重、年度统计，并读回 RIS 和 BibTeX 校验 PMID。其余两个联网用例使用单篇 PMID 31452104。
+Live tests require both environment variables above. They use temporary databases and output directories. The citation round trip uses independent file parsers.
 
 ```bash
-python -m pytest -q tests/test_mcp.py::test_pubmed_via_stdio
-python -m pytest -q tests/test_mcp.py::test_live_sync_via_stdio
+python -m pytest -q tests/test_live_pubmed.py tests/test_mcp.py
+```
+
+### 覆盖率和本地基准 / Coverage and benchmark
+
+```bash
+python -m pytest -q --cov --cov-report=term-missing --cov-report=xml
+python benchmarks/library_sync.py
+```
+
+CI 在 Linux 和 Windows 上运行离线测试，并保留 Linux Python 3.13 的 `coverage.xml`。覆盖率合并计算语句和分支。基准默认生成 10,000 条模拟文献，使用临时 SQLite 库，分别测量首次和重复同步。
+The benchmark reports elapsed time, peak Python allocations from tracemalloc and database size. It excludes NCBI latency and does not measure process RSS. Compare runs on the same machine.
+
+[7 个中文任务](tests/fixtures/agent_tasks.jsonl) 附带参考工具调用和评分标准。离线测试检查参考步骤能否执行，尚未评估模型选工具或回答问题的能力。
+Each case uses an empty library. `$run_id` and `$json_file` refer to prior tool outputs in that case. The special terms `empty` and `network-failure` apply only to the replay server.
+
+### 验证 Zotero 导入 / Zotero import
+
+在 ARM64 Linux 上用以下命令启动隔离的 Zotero 翻译服务。等服务启动后，在另一个终端运行测试。结束后用 Ctrl+C 停止容器。
+Run the pinned translation server on ARM64 Linux, then use a second shell for pytest. The tests send only the six local fixture citations to the loopback address. They do not write to a Zotero desktop library.
+
+```bash
+docker run --rm -p 127.0.0.1:1969:1969 zotero/translation-server@sha256:a80abfaaab0d84c8cc4b0ef79e4fde94b391420ee3a1e69d680fc89a18bff115
+PUBMEARCH_ZOTERO=1 python -m pytest -q tests/test_zotero.py
 ```
 
 ## 许可证 / License

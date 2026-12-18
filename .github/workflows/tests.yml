@@ -12,10 +12,14 @@ permissions:
 
 jobs:
   test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }} / MCP ${{ matrix.mcp || 'latest compatible' }}
     strategy:
       fail-fast: false
       matrix:
         include:
+          - os: ubuntu-latest
+            python: "3.10"
+            mcp: "1.25.0"
           - os: ubuntu-latest
             python: "3.10"
           - os: ubuntu-latest
@@ -32,4 +36,14 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install ".[test]"
-      - run: python -m pytest -q
+      - name: Exercise the minimum supported MCP SDK
+        if: matrix.mcp
+        run: python -m pip install "mcp==${{ matrix.mcp }}"
+      - run: python -m pytest -q --cov --cov-report=term-missing --cov-report=xml
+      - name: Store coverage report
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-linux-py313
+          path: coverage.xml
+          retention-days: 14

@@ -19,7 +19,7 @@ from typing import Any, Optional
 
 from mcp.server.fastmcp import FastMCP
 
-from . import citations
+from . import citations, contracts
 from .analyzer import PubMedAnalyzer
 from .library import Library
 from .pubmed_searcher import PubMedSearcher, SearchError, build_query, result_stem
@@ -46,12 +46,12 @@ async def _library_call(operation):
         return {"success": False, "error": str(exc)}
 
 
-@pubmearch.tool()
+@contracts.tool(pubmearch, contracts.Saved)
 async def sync_pubmed(
     advanced_search: str | None = None,
     start_date: str | None = None,
     end_date: str | None = None,
-    max_results: int = 1000,
+    max_results: contracts.MaxResults = 1000,
     repeat_run_id: int | None = None,
     refresh: bool = False,
 ) -> dict[str, Any]:
@@ -76,7 +76,7 @@ async def sync_pubmed(
     return await _library_call(sync)
 
 
-@pubmearch.tool()
+@contracts.tool(pubmearch, contracts.Saved)
 async def import_results(filename: str) -> dict[str, Any]:
     """Import a saved Pubmearch JSON file by name, deduplicating on PMID then DOI."""
     def load():
@@ -89,15 +89,15 @@ async def import_results(filename: str) -> dict[str, Any]:
     return await _library_call(load)
 
 
-@pubmearch.tool()
-async def library_history(limit: int = 20, offset: int = 0) -> dict[str, Any]:
+@contracts.tool(pubmearch, contracts.History)
+async def library_history(limit: contracts.Limit = 20, offset: contracts.Offset = 0) -> dict[str, Any]:
     """List successful syncs and imports newest first, with queries, UTC times and counts."""
     return await _library_call(lambda: _library().history(limit, offset))
 
 
-@pubmearch.tool()
+@contracts.tool(pubmearch, contracts.Page)
 async def list_articles(
-    run_id: int | None = None, new_only: bool = False, limit: int = 20, offset: int = 0
+    run_id: int | None = None, new_only: bool = False, limit: contracts.Limit = 20, offset: contracts.Offset = 0
 ) -> dict[str, Any]:
     """Browse library citations or a run snapshot. new_only needs run_id. Limit 1-100."""
     def browse():
@@ -109,7 +109,7 @@ async def list_articles(
     return await _library_call(browse)
 
 
-@pubmearch.tool()
+@contracts.tool(pubmearch, contracts.Export)
 async def export_library(
     format: str = "ris", run_id: int | None = None, new_only: bool = False
 ) -> dict[str, Any]:
@@ -123,18 +123,19 @@ async def export_library(
     ))
 
 
-@pubmearch.tool()
+@contracts.tool(pubmearch, contracts.Search)
 async def search_pubmed(
     advanced_search: str,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
-    max_results: int = 1000,
+    max_results: contracts.MaxResults = 1000,
     output_filename: Optional[str] = None,
 ) -> dict[str, Any]:
     """Search PubMed and save a JSON/TXT pair. Dates are inclusive YYYY/MM/DD.
 
     Supply either or both publication date bounds. max_results is 1 to 10000.
     If truncated is true, the saved records are only a subset of total_hits.
+    An empty search succeeds with zero articles, null file names and no files.
     """
     try:
         stem = result_stem(output_filename)
@@ -143,8 +144,15 @@ async def search_pubmed(
             searcher.search, advanced_search, (start_date, end_date), max_results
         )
         if not records:
-            return {"success": False, "error": "No results found for the given criteria.",
-                    "total_hits": 0, "article_count": 0, "truncated": False}
+            return {
+                "success": True,
+                "message": "No results found for the given criteria.",
+                "total_hits": 0,
+                "article_count": 0,
+                "truncated": False,
+                "json_file": None,
+                "txt_file": None,
+            }
 
         json_path = searcher.export_to_json(
             records, f"{stem}.json", total_hits=searcher.total_hits
@@ -166,7 +174,7 @@ async def search_pubmed(
         return {"success": False, "error": f"Could not save search results: {exc}"}
 
 
-@pubmearch.tool()
+@contracts.tool(pubmearch, contracts.Files)
 async def list_result_files() -> dict[str, Any]:
     """Lists all available PubMed result files.
 
@@ -200,8 +208,8 @@ async def list_result_files() -> dict[str, Any]:
             "directory": str(results_dir)
         }
 
-@pubmearch.tool()
-async def analyze_research_keywords(filename: str, top_n: int = 20, include_trends: bool = True) -> dict[str, Any]:
+@contracts.tool(pubmearch, contracts.KeywordResult)
+async def analyze_research_keywords(filename: str, top_n: contracts.Positive = 20, include_trends: bool = True) -> dict[str, Any]:
     """Analyze the research hotspots and trends in PubMed result files according keywords.
     
     Note: It is recommended to use JSON format files for better analysis results.
@@ -258,8 +266,8 @@ async def analyze_research_keywords(filename: str, top_n: int = 20, include_tren
             "error": str(e)
         }
 
-@pubmearch.tool()
-async def analyze_publication_count(filename: str, months_per_period: int = 3) -> dict[str, Any]:
+@contracts.tool(pubmearch, contracts.PublicationResult)
+async def analyze_publication_count(filename: str, months_per_period: contracts.Months = 3) -> dict[str, Any]:
     """Analyze publication counts over time from a PubMed results file.
     
     Note: It is recommended to use JSON format files for better analysis results.
@@ -314,11 +322,11 @@ async def analyze_publication_count(filename: str, months_per_period: int = 3) -
             "error": str(e)
         }
 
-@pubmearch.tool()
+@contracts.tool(pubmearch, contracts.Report)
 async def generate_comprehensive_analysis(
     filename: str,
-    top_keywords: int = 20,
-    months_per_period: int = 3
+    top_keywords: contracts.Positive = 20,
+    months_per_period: contracts.Months = 3
 ) -> dict[str, Any]:
     """Generate a comprehensive analysis of a PubMed results file.
     

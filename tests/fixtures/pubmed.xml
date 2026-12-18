@@ -1,0 +1,367 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE PubmedArticleSet SYSTEM "https://dtd.nlm.nih.gov/ncbi/pubmed/out/pubmed_190101.dtd">
+<PubmedArticleSet>
+  <PubmedArticle>
+    <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Manual">
+      <PMID Version="1">1</PMID>
+      <Article PubModel="Print">
+        <Journal>
+          <ISSN IssnType="Print">0006-2944</ISSN>
+          <JournalIssue CitedMedium="Print">
+            <Volume>13</Volume>
+            <Issue>2</Issue>
+            <PubDate>
+              <Year>1975</Year>
+              <Month>Jun</Month>
+            </PubDate>
+          </JournalIssue>
+          <Title>Biochemical medicine</Title>
+          <ISOAbbreviation>Biochem Med</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>Formate assay in body fluids: application in methanol poisoning.</ArticleTitle>
+        <Pagination>
+          <StartPage>117</StartPage>
+          <EndPage>126</EndPage>
+          <MedlinePgn>117-26</MedlinePgn>
+        </Pagination>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Makar</LastName>
+            <ForeName>A B</ForeName>
+            <Initials>AB</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>McMartin</LastName>
+            <ForeName>K E</ForeName>
+            <Initials>KE</Initials>
+          </Author>
+        </AuthorList>
+      </Article>
+      <MeshHeadingList>
+        <MeshHeading>
+          <DescriptorName UI="D000445" MajorTopicYN="N">Aldehyde Oxidoreductases</DescriptorName>
+          <QualifierName UI="Q000378" MajorTopicYN="N">metabolism</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D000818" MajorTopicYN="N">Animals</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D001826" MajorTopicYN="N">Body Fluids</DescriptorName>
+          <QualifierName UI="Q000032" MajorTopicYN="Y">analysis</QualifierName>
+        </MeshHeading>
+      </MeshHeadingList>
+    </MedlineCitation>
+    <PubmedData>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">1</ArticleId>
+        <ArticleId IdType="doi">10.1016/0006-2944(75)90147-7</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+  <PubmedArticle>
+    <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Manual">
+      <PMID Version="1">19304878</PMID>
+      <Article PubModel="Print-Electronic">
+        <Journal>
+          <ISSN IssnType="Electronic">1367-4811</ISSN>
+          <JournalIssue CitedMedium="Internet">
+            <Volume>25</Volume>
+            <Issue>11</Issue>
+            <PubDate>
+              <Year>2009</Year>
+              <Month>Jun</Month>
+              <Day>01</Day>
+            </PubDate>
+          </JournalIssue>
+          <Title>Bioinformatics (Oxford, England)</Title>
+          <ISOAbbreviation>Bioinformatics</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>Biopython: freely available Python tools for computational molecular biology and bioinformatics.</ArticleTitle>
+        <Pagination>
+          <StartPage>1422</StartPage>
+          <EndPage>1423</EndPage>
+          <MedlinePgn>1422-3</MedlinePgn>
+        </Pagination>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Cock</LastName>
+            <ForeName>Peter J A</ForeName>
+            <Initials>PJ</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Antao</LastName>
+            <ForeName>Tiago</ForeName>
+            <Initials>T</Initials>
+          </Author>
+        </AuthorList>
+      </Article>
+      <MeshHeadingList>
+        <MeshHeading>
+          <DescriptorName UI="D019295" MajorTopicYN="N">Computational Biology</DescriptorName>
+          <QualifierName UI="Q000379" MajorTopicYN="Y">methods</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D016208" MajorTopicYN="N">Databases, Factual</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D020407" MajorTopicYN="N">Internet</DescriptorName>
+        </MeshHeading>
+      </MeshHeadingList>
+    </MedlineCitation>
+    <PubmedData>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">19304878</ArticleId>
+        <ArticleId IdType="pmc">PMC2682512</ArticleId>
+        <ArticleId IdType="doi">10.1093/bioinformatics/btp163</ArticleId>
+        <ArticleId IdType="pii">btp163</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+  <PubmedArticle>
+    <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Manual">
+      <PMID Version="1">31452104</PMID>
+      <Article PubModel="Print">
+        <Journal>
+          <ISSN IssnType="Electronic">1940-6029</ISSN>
+          <JournalIssue CitedMedium="Internet">
+            <Volume>2053</Volume>
+            <PubDate>
+              <Year>2019</Year>
+            </PubDate>
+          </JournalIssue>
+          <Title>Methods in molecular biology (Clifton, N.J.)</Title>
+          <ISOAbbreviation>Methods Mol Biol</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>Molegro Virtual Docker for Docking.</ArticleTitle>
+        <Pagination>
+          <StartPage>149</StartPage>
+          <EndPage>167</EndPage>
+          <MedlinePgn>149-167</MedlinePgn>
+        </Pagination>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Bitencourt-Ferreira</LastName>
+            <ForeName>Gabriela</ForeName>
+            <Initials>G</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>de Azevedo</LastName>
+            <ForeName>Walter Filgueira</ForeName>
+            <Initials>WF</Initials>
+          </Author>
+        </AuthorList>
+      </Article>
+      <MeshHeadingList>
+        <MeshHeading>
+          <DescriptorName UI="D001665" MajorTopicYN="N">Binding Sites</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D051357" MajorTopicYN="N">Cyclin-Dependent Kinase 2</DescriptorName>
+          <QualifierName UI="Q000737" MajorTopicYN="N">chemistry</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D015195" MajorTopicYN="N">Drug Design</DescriptorName>
+        </MeshHeading>
+      </MeshHeadingList>
+      <KeywordList Owner="NOTNLM">
+        <Keyword MajorTopicYN="N">Cyclin-dependent kinase 2</Keyword>
+        <Keyword MajorTopicYN="N">Drug design</Keyword>
+        <Keyword MajorTopicYN="N">MolDock</Keyword>
+        <Keyword MajorTopicYN="N">Molecular docking</Keyword>
+        <Keyword MajorTopicYN="N">Molegro Virtual Docker</Keyword>
+        <Keyword MajorTopicYN="N">Protein-ligand interactions</Keyword>
+      </KeywordList>
+    </MedlineCitation>
+    <PubmedData>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">31452104</ArticleId>
+        <ArticleId IdType="doi">10.1007/978-1-4939-9752-7_10</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+  <PubmedArticle>
+    <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Automated">
+      <PMID Version="1">33849035</PMID>
+      <Article PubModel="Print-Electronic">
+        <Journal>
+          <ISSN IssnType="Electronic">1421-9751</ISSN>
+          <JournalIssue CitedMedium="Internet">
+            <Volume>146</Volume>
+            <Issue>4</Issue>
+            <PubDate>
+              <Year>2021</Year>
+            </PubDate>
+          </JournalIssue>
+          <Title>Cardiology</Title>
+          <ISOAbbreviation>Cardiology</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>Age-Stratified Outcome in Treatment of Left Main Coronary Artery Stenosis: A NOBLE Trial Substudy.</ArticleTitle>
+        <Pagination>
+          <StartPage>409</StartPage>
+          <EndPage>418</EndPage>
+          <MedlinePgn>409-418</MedlinePgn>
+        </Pagination>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Steigen</LastName>
+            <ForeName>Terje</ForeName>
+            <Initials>T</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Holm</LastName>
+            <ForeName>Niels Ramsing</ForeName>
+            <Initials>NR</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <CollectiveName>NOBLE Study Investigators</CollectiveName>
+          </Author>
+        </AuthorList>
+      </Article>
+      <MeshHeadingList>
+        <MeshHeading>
+          <DescriptorName UI="D000368" MajorTopicYN="N">Aged</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D001026" MajorTopicYN="N">Coronary Artery Bypass</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D003324" MajorTopicYN="Y">Coronary Artery Disease</DescriptorName>
+          <QualifierName UI="Q000601" MajorTopicYN="N">surgery</QualifierName>
+        </MeshHeading>
+      </MeshHeadingList>
+      <KeywordList Owner="NOTNLM">
+        <Keyword MajorTopicYN="N">Age</Keyword>
+        <Keyword MajorTopicYN="N">Coronary artery bypass grafting</Keyword>
+        <Keyword MajorTopicYN="N">Left main coronary artery</Keyword>
+        <Keyword MajorTopicYN="N">Old</Keyword>
+        <Keyword MajorTopicYN="N">Percutaneous coronary intervention</Keyword>
+      </KeywordList>
+    </MedlineCitation>
+    <PubmedData>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">33849035</ArticleId>
+        <ArticleId IdType="doi">10.1159/000515376</ArticleId>
+        <ArticleId IdType="pii">000515376</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+  <PubmedArticle>
+    <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Manual">
+      <PMID Version="1">26000488</PMID>
+      <Article PubModel="Print">
+        <Journal>
+          <ISSN IssnType="Electronic">1097-4172</ISSN>
+          <JournalIssue CitedMedium="Internet">
+            <Volume>161</Volume>
+            <Issue>5</Issue>
+            <PubDate>
+              <Year>2015</Year>
+              <Month>May</Month>
+              <Day>21</Day>
+            </PubDate>
+          </JournalIssue>
+          <Title>Cell</Title>
+          <ISOAbbreviation>Cell</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>Highly Parallel Genome-wide Expression Profiling of Individual Cells Using Nanoliter Droplets.</ArticleTitle>
+        <Pagination>
+          <StartPage>1202</StartPage>
+          <EndPage>1214</EndPage>
+          <MedlinePgn>1202-1214</MedlinePgn>
+        </Pagination>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Macosko</LastName>
+            <ForeName>Evan Z</ForeName>
+            <Initials>EZ</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Basu</LastName>
+            <ForeName>Anindita</ForeName>
+            <Initials>A</Initials>
+          </Author>
+        </AuthorList>
+      </Article>
+      <MeshHeadingList>
+        <MeshHeading>
+          <DescriptorName UI="D000818" MajorTopicYN="N">Animals</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D020869" MajorTopicYN="N">Gene Expression Profiling</DescriptorName>
+          <QualifierName UI="Q000379" MajorTopicYN="Y">methods</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D055106" MajorTopicYN="Y">Genome-Wide Association Study</DescriptorName>
+        </MeshHeading>
+      </MeshHeadingList>
+    </MedlineCitation>
+    <PubmedData>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">26000488</ArticleId>
+        <ArticleId IdType="mid">NIHMS687993</ArticleId>
+        <ArticleId IdType="pmc">PMC4481139</ArticleId>
+        <ArticleId IdType="doi">10.1016/j.cell.2015.05.002</ArticleId>
+        <ArticleId IdType="pii">S0092-8674(15)00549-8</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+  <PubmedArticle>
+    <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Manual">
+      <PMID Version="1">17943180</PMID>
+      <Article PubModel="Print-Electronic">
+        <Journal>
+          <ISSN IssnType="Electronic">1523-1747</ISSN>
+          <JournalIssue CitedMedium="Internet">
+            <Volume>128</Volume>
+            <Issue>4</Issue>
+            <PubDate>
+              <Year>2008</Year>
+              <Month>Apr</Month>
+            </PubDate>
+          </JournalIssue>
+          <Title>The Journal of investigative dermatology</Title>
+          <ISOAbbreviation>J Invest Dermatol</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>Inhibitors of dipeptidyl peptidase IV-like activity mediate antifibrotic effects in normal and keloid-derived skin fibroblasts.</ArticleTitle>
+        <Pagination>
+          <StartPage>855</StartPage>
+          <EndPage>866</EndPage>
+          <MedlinePgn>855-66</MedlinePgn>
+        </Pagination>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Thielitz</LastName>
+            <ForeName>Anja</ForeName>
+            <Initials>A</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Vetter</LastName>
+            <ForeName>Robert W</ForeName>
+            <Initials>RW</Initials>
+          </Author>
+        </AuthorList>
+      </Article>
+      <MeshHeadingList>
+        <MeshHeading>
+          <DescriptorName UI="D000199" MajorTopicYN="N">Actins</DescriptorName>
+          <QualifierName UI="Q000378" MajorTopicYN="N">metabolism</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D000818" MajorTopicYN="N">Animals</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D024042" MajorTopicYN="N">Collagen Type I</DescriptorName>
+          <QualifierName UI="Q000037" MajorTopicYN="N">antagonists &amp; inhibitors</QualifierName>
+          <QualifierName UI="Q000378" MajorTopicYN="N">metabolism</QualifierName>
+        </MeshHeading>
+      </MeshHeadingList>
+    </MedlineCitation>
+    <PubmedData>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">17943180</ArticleId>
+        <ArticleId IdType="doi">10.1038/sj.jid.5701104</ArticleId>
+        <ArticleId IdType="pii">S0022-202X(15)33800-8</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+</PubmedArticleSet>
