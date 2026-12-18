@@ -19,3 +19,10 @@ results/
 # 5. 敏感信息文件 (例如包含API密钥的 .env 文件)
 .env
 .env.*
+
+# Test and packaging output
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/

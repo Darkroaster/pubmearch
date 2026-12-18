@@ -7,143 +7,112 @@ PubMed Searcher Module
 This module provides functionality for searching PubMed and retrieving article data.
 """
 
-import os
-import re
-import time
 import json
 import logging
+import os
+import re
+from contextlib import closing
 from datetime import datetime
-from typing import List, Dict, Tuple, Optional, Any, Union
-from Bio import Entrez
 from pathlib import Path
+from typing import Any, Dict, List, Optional
+from uuid import uuid4
 
+from Bio import Entrez
 
-# Configure logging
 logger = logging.getLogger(__name__)
 
+
+class SearchError(RuntimeError):
+    """An upstream failure or incomplete result set, never an empty search."""
+
+
+def result_stem(name: str | None = None) -> str:
+    """Create one unique stem per retrieval for both JSON and TXT exports."""
+    if name and any(ch in name for ch in "/\\:"):
+        raise ValueError("output_filename must be a file name without directories")
+    prefix = Path(name).stem if name else "pubmed_results"
+    return f"{prefix}_{datetime.now():%Y%m%d_%H%M%S}_{uuid4().hex}"
+
+
+def build_query(query: str, date_range: tuple[str | None, str | None] | None) -> str:
+    query = query.strip()
+    if not query:
+        raise ValueError("advanced_search cannot be empty")
+    start, end = date_range or (None, None)
+    if start is None and end is None:
+        return query
+    for value in (start, end):
+        if value is not None:
+            if not re.fullmatch(r"[0-9]{4}/[0-9]{2}/[0-9]{2}", value):
+                raise ValueError("Dates must use YYYY/MM/DD")
+            datetime.strptime(value, "%Y/%m/%d")
+    lower, upper = start or "1000/01/01", end or "3000/12/31"
+    if lower > upper:
+        raise ValueError("start_date must not be later than end_date")
+    return f"({query}) AND ({lower}[PDAT] : {upper}[PDAT])"
+
+
 class PubMedSearcher:
-    """Class to search PubMed and retrieve article data."""
-    
-    def __init__(self, email: Optional[str] = None, results_dir: Optional[str] = None, api_key: Optional[str] = None):
-        """
-        Initialize PubMed searcher with email address in .env.
-        
-        Args:
-            email: Email address for Entrez. If None, use NCBI_USER_EMAIL from environment variables.
-            results_dir: Optional custom results directory path
-            api_key: API key for NCBI. If None, use NCBI_USER_API_KEY from environment variables.
-        """
-        # use NCBI_USER_EMAIL from .env if email is not provided
-        self.email = email if email is not None else os.getenv('NCBI_USER_EMAIL')
-        self.api_key = api_key if api_key is not None else os.getenv('NCBI_USER_API_KEY')
+    """Search PubMed using a single ESearch history for all batches."""
+
+    def __init__(self, email: str | None = None, results_dir: str | Path | None = None,
+                 api_key: str | None = None):
+        self.email = email or os.getenv("NCBI_USER_EMAIL")
+        self.api_key = api_key if api_key is not None else os.getenv("NCBI_USER_API_KEY")
         if not self.email:
-            raise ValueError("Email is required. Either pass it directly or set NCBI_USER_EMAIL in .env")
-        
-        # Set up Entrez
-        Entrez.email = self.email
-        Entrez.api_key = self.api_key
-        
-        # Use provided results directory or create default
-        self.results_dir = Path(results_dir) if results_dir else Path(__file__).resolve().parent / "results"
-        os.makedirs(self.results_dir, exist_ok=True)
-        logger.info(f"Using results directory: {self.results_dir}")
-    
-    def search(self, 
-              advanced_search: str, 
-              date_range: Optional[Tuple[str, str]] = None,
-              max_results: int = 1000) -> List[Dict[str, Any]]:
-        """
-        Search PubMed using advanced search syntax.
-        
-        Args:
-            advanced_search: PubMed advanced search query
-            date_range: Optional tuple of (start_date, end_date), 
-                        date format is always YYYY/MM/DD
-            max_results: Maximum number of results to retrieve
-            
-        Returns:
-            List of article dictionaries
-        """
-        search_term = advanced_search
-        
-        # Add date range to query if provided
-        # Note: The formats of start_date and end_date is always YYYY/MM/DD
-        if date_range:
-            start_date, end_date = date_range
-            date_filter = ""
-            
-            # start_date
-            if start_date:
-                date_filter += f" AND ('{start_date}'[Date - Publication]"
-                if end_date:
-                    date_filter += f" : '{end_date}'[Date - Publication]"
-                date_filter += ")"
-            # if only end_date, set start_date to 1900/01/01 for inclusio
-            elif end_date:
-                date_filter += f" AND ('1900/01/01'[Date - Publication] : '{end_date}'[Date - Publication])"
-            
-            search_term += date_filter
-        
+            raise ValueError("Set NCBI_USER_EMAIL or supply an email address")
+        self.results_dir = Path(results_dir) if results_dir else Path(__file__).parent / "results"
+        self.results_dir.mkdir(parents=True, exist_ok=True)
+        self.total_hits = 0
+
+    def search(self, advanced_search: str,
+               date_range: tuple[str | None, str | None] | None = None,
+               max_results: int = 1000) -> List[Dict[str, Any]]:
+        """Return all requested articles or raise, never a silently partial batch."""
+        self.total_hits = 0
+        if not 1 <= max_results <= 10_000:
+            raise ValueError("max_results must be between 1 and 10000")
+        term = build_query(advanced_search, date_range)
+        # Pass identity per request rather than changing process-wide Entrez settings.
+        options = {"db": "pubmed", "email": self.email, "tool": "pubmearch"}
+        if self.api_key:
+            options["api_key"] = self.api_key
         try:
-            # Search PubMed
-            logger.info(f"Searching PubMed with query: {search_term}")
-            search_handle = Entrez.esearch(db="pubmed", term=search_term, retmax=max_results, usehistory="y")
-            search_results = Entrez.read(search_handle)
-            search_handle.close()
-            
-            webenv = search_results["WebEnv"]
-            query_key = search_results["QueryKey"]
-            
-            # Get the count of results
-            count = int(search_results["Count"])
-            logger.info(f"Found {count} results, retrieving up to {max_results}")
-            
-            if count == 0:
-                logger.warning("No results found")
+            with closing(Entrez.esearch(**options, term=term, retmax=0, usehistory="y")) as handle:
+                result = Entrez.read(handle)
+            self.total_hits = int(result["Count"])
+            if self.total_hits == 0:
                 return []
-            
-            # Initialize an empty list to store articles
-            articles = []
-            
-            # Fetch results in batches to avoid timeouts
-            batch_size = 100
-            for start in range(0, min(count, max_results), batch_size):
-                end = min(count, start + batch_size, max_results)
-                logger.info(f"Retrieving records {start+1} to {end}")
-                
-                try:
-                    # Fetch the records
-                    fetch_handle = Entrez.efetch(
-                        db="pubmed", 
-                        retstart=start, 
-                        retmax=batch_size,
-                        webenv=webenv,
-                        query_key=query_key,
-                        retmode="xml"
-                    )
-                    
-                    # Parse the records
-                    records = Entrez.read(fetch_handle)["PubmedArticle"]
-                    fetch_handle.close()
-                    
-                    # Process each record
-                    for record in records:
-                        article = self._parse_pubmed_record(record)
-                        articles.append(article)
-                    
-                    # Sleep to avoid overloading the NCBI server
-                    time.sleep(1)
-                    
-                except Exception as e:
-                    logger.error(f"Error fetching batch {start+1} to {end}: {str(e)}")
-                    continue
-            
-            return articles
-            
-        except Exception as e:
-            logger.error(f"Error searching PubMed: {str(e)}")
-            return []
-    
+            history = {"WebEnv": result["WebEnv"], "query_key": result["QueryKey"]}
+        except Exception as exc:
+            raise SearchError("PubMed ESearch failed. Check the query and connection.") from exc
+
+        target = min(self.total_hits, max_results)
+        articles = []
+        seen = set()
+        for start in range(0, target, 100):
+            size = min(100, target - start)
+            message = f"PubMed EFetch records {start + 1}-{start + size} of {target}"
+            try:
+                with closing(Entrez.efetch(
+                    **options, **history, retstart=start, retmax=size, retmode="xml"
+                )) as handle:
+                    records = Entrez.read(handle)["PubmedArticle"]
+                if len(records) != size:
+                    raise SearchError(f"{message}: expected {size} articles, received {len(records)}.")
+                for record in records:
+                    article = self._parse_pubmed_record(record)
+                    pmid = article["pmid"]
+                    if not pmid or pmid in seen:
+                        raise SearchError(f"{message}: missing or duplicate PMID.")
+                    seen.add(pmid)
+                    articles.append(article)
+            except SearchError:
+                raise
+            except Exception as exc:
+                raise SearchError(f"{message}: download or parsing failed.") from exc
+        return articles
+
     def _parse_pubmed_record(self, record: Dict) -> Dict[str, Any]:
         """
         Parse a PubMed record into a structured article dictionary.
@@ -187,7 +156,7 @@ class PubMedSearcher:
         if "PubDate" in journal_issue:
             pub_date = journal_issue["PubDate"]
         
-        pub_date_str = ""
+        pub_date_str = pub_date.get("MedlineDate", "")
         if "Year" in pub_date:
             pub_date_str = pub_date["Year"]
             if "Month" in pub_date:
@@ -249,39 +218,16 @@ class PubMedSearcher:
         else:
             article_data["pmid"] = str(pmid)
         
-        # Extract DOI - Final attempt with careful iteration
-        doi = ""
-        try:
-            pubmed_data = record.get("PubmedData")
-            if pubmed_data:
-                article_id_list = pubmed_data.get("ArticleIdList")
-                # Iterate through article_id_list if it exists and is iterable
-                if article_id_list:
-                    try:
-                        for id_element in article_id_list:
-                            # Check if the element has attributes and the IdType is 'doi'
-                            # Handles Bio.Entrez.Parser.StringElement and similar objects
-                            if hasattr(id_element, 'attributes') and id_element.attributes.get('IdType') == 'doi':
-                                doi = str(id_element).strip() # Get the string value
-                                if doi: break # Found DOI, exit loop
-                            # Fallback check for plain dictionary structure (less common)
-                            elif isinstance(id_element, dict) and id_element.get('IdType') == 'doi':
-                                doi = id_element.get('content', '').strip() or id_element.get('#text', '').strip()
-                                if doi: break # Found DOI, exit loop
-                    except TypeError:
-                        # Handle cases where article_id_list might not be iterable (e.g., single element)
-                        # Check if the single element itself is the DOI
-                        if hasattr(article_id_list, 'attributes') and article_id_list.attributes.get('IdType') == 'doi':
-                            doi = str(article_id_list).strip()
-
-        except Exception as e:
-            print(f"Warning: Error during DOI extraction for PMID {article_data.get('pmid', 'N/A')}: {e}")
-            doi = "" # Reset DOI on error
-        
-        article_data["doi"] = doi
-        
+        article_data["doi"] = ""
+        for item in (record.get("PubmedData") or {}).get("ArticleIdList", []):
+            if getattr(item, "attributes", {}).get("IdType") == "doi":
+                article_data["doi"] = str(item).strip()
+            elif isinstance(item, dict) and item.get("IdType") == "doi":
+                article_data["doi"] = (item.get("content") or item.get("#text") or "").strip()
+            if article_data["doi"]:
+                break
         return article_data
-    
+
     def export_to_txt(self, articles: List[Dict[str, Any]], filename: Optional[str] = None) -> str:
         """
         Export articles to a formatted text file.
@@ -294,12 +240,11 @@ class PubMedSearcher:
             Path to the created file
         """
         if not filename:
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            filename = f"pubmed_results_{timestamp}.txt"
+            filename = f"{result_stem()}.txt"
         
         filepath = os.path.join(self.results_dir, filename)
         
-        with open(filepath, 'w', encoding='utf-8') as f:
+        with open(filepath, 'x', encoding='utf-8') as f:
             for i, article in enumerate(articles, 1):
                 f.write(f"Article {i}\n")
                 f.write("-" * 80 + "\n")
@@ -316,7 +261,8 @@ class PubMedSearcher:
         logger.info(f"Exported {len(articles)} articles to {filepath}")
         return filepath
     
-    def export_to_json(self, articles: List[Dict[str, Any]], filename: Optional[str] = None) -> str:
+    def export_to_json(self, articles: List[Dict[str, Any]], filename: Optional[str] = None,
+                       *, total_hits: int | None = None) -> str:
         """
         Export articles to JSON format file.
         
@@ -328,16 +274,17 @@ class PubMedSearcher:
             Path to the created file
         """
         if not filename:
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            filename = f"pubmed_results_{timestamp}.json"
+            filename = f"{result_stem()}.json"
         
         filepath = os.path.join(self.results_dir, filename)
         
-        with open(filepath, 'w', encoding='utf-8') as f:
+        with open(filepath, 'x', encoding='utf-8') as f:
             json.dump({
                 "metadata": {
                     "export_time": datetime.now().isoformat(),
-                    "article_count": len(articles)
+                    "article_count": len(articles),
+                    **({"total_hits": total_hits, "truncated": total_hits > len(articles)}
+                       if total_hits is not None else {}),
                 },
                 "articles": articles
             }, f, ensure_ascii=False, indent=2)
