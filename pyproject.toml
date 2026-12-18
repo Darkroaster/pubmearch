@@ -1,18 +1,19 @@
 [project]
 name = "pubmearch" 
-version = "0.3.0"
+version = "0.3.1"
 description = "MCP server for analyzing PubMed search results" 
 authors = [{ name="Skyler Jiang", email="skyleristyping@gmail.com" }] 
 readme = "README.md" 
 requires-python = ">=3.10" 
 
 dependencies = [
-    "mcp>=1.12,<2",
+    "mcp>=1.25,<2",
+    "pydantic>=2.11,<3",
     "biopython>=1.83",
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=8", "rispy>=0.9,<1", "bibtexparser>=1.4,<2"]
+test = ["pytest>=8", "rispy>=0.9,<1", "bibtexparser>=1.4,<2", "jsonschema>=4.20"]
 
 [project.scripts]
 pubmearch_mcp = "pubmearch.server:main"

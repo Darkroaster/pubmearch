@@ -17,6 +17,13 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
+            python: "3.10"
+            mcp: "1.25.0"
+          - os: ubuntu-latest
+            python: "3.10"
+          - os: ubuntu-latest
+            python: "3.13"
+          - os: windows-latest
             python: "3.13"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
@@ -28,4 +35,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install ".[test]"
-      - run: python -m pytest -q --tb=short tests/test_golden.py tests/test_contracts.py
+      - name: Exercise the minimum supported MCP SDK
+        if: matrix.mcp
+        run: python -m pip install "mcp==${{ matrix.mcp }}"
+      - run: python -m pytest -q --tb=short
