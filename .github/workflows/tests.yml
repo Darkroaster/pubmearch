@@ -38,15 +38,20 @@ jobs:
       - name: Exercise the minimum supported MCP SDK
         if: matrix.mcp
         run: python -m pip install "mcp==${{ matrix.mcp }}"
-      - run: python -m pytest -q --tb=short
-      - name: Run live PubMed checks through installed stdio client
-        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/pubmearch-0.3.1' && matrix.os == 'ubuntu-latest' && matrix.python == '3.13' && contains(github.event.head_commit.message, '[live-031]')
-        shell: python
+      - run: python -m pytest -q --cov --cov-report=term-missing --cov-report=xml
+      - name: Store coverage report
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-linux-py313
+          path: coverage.xml
+          retention-days: 14
+      - name: Test Zotero import in a disposable translation server
+        if: github.event_name == 'push' && matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        env:
+          PUBMEARCH_ZOTERO: "1"
         run: |
-          import os, subprocess, sys, tomllib
-          from pathlib import Path
-          author = tomllib.loads(Path("pyproject.toml").read_text())["project"]["authors"][0]
-          env = dict(os.environ, NCBI_USER_EMAIL=author["email"], PUBMEARCH_LIVE="1")
-          subprocess.run([sys.executable, "-m", "pytest", "-v", "--tb=short",
-                          "tests/test_live_pubmed.py", "tests/test_mcp.py::test_pubmed_via_stdio",
-                          "tests/test_mcp.py::test_live_sync_via_stdio"], env=env, check=True)
+          docker run --rm -d --name translator -p 127.0.0.1:1969:1969 zotero/translation-server
+          trap 'docker stop translator' EXIT
+          curl --silent --retry 15 --retry-delay 2 --retry-connrefused http://127.0.0.1:1969/ >/dev/null
+          python -m pytest -v tests/test_zotero.py

@@ -13,7 +13,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=8", "rispy>=0.9,<1", "bibtexparser>=1.4,<2", "jsonschema>=4.20"]
+test = [
+    "pytest>=8", "rispy>=0.9,<1", "bibtexparser>=1.4,<2", "jsonschema>=4.20",
+    "pytest-cov>=7", "coverage[toml]>=7.10.6",
+]
 
 [project.scripts]
 pubmearch_mcp = "pubmearch.server:main"
@@ -27,3 +30,11 @@ packages = ["pubmearch"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["pubmearch"]
+branch = true
+patch = ["subprocess"]
+
+[tool.coverage.paths]
+source = ["pubmearch", "*/site-packages/pubmearch"]

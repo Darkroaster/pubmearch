@@ -28,3 +28,7 @@ build/
 dist/
 *.sqlite3
 *.sqlite3-*
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
