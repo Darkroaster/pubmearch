@@ -18,6 +18,26 @@ PAGE = {"limit": ("integer", 20), "offset": ("integer", 0)}
 SELECTION = {"run_id": ("integer", None), "new_only": ("boolean", False)}
 FILE = {"filename": ("string", REQUIRED)}
 PERIOD = {"months_per_period": ("integer", 3)}
+BOUNDS = {
+    "max_results": (1, 10000),
+    "limit": (1, 100),
+    "offset": (0, None),
+    "months_per_period": (1, 12),
+    "top_n": (1, None),
+    "top_keywords": (1, None),
+}
+KEY_OUTPUT = {
+    "search_pubmed": "article_count",
+    "sync_pubmed": "fetched_count",
+    "import_results": "inserted_count",
+    "library_history": "runs",
+    "list_articles": "articles",
+    "export_library": "format",
+    "list_result_files": "files",
+    "analyze_research_keywords": "keyword_analysis",
+    "analyze_publication_count": "publication_counts",
+    "generate_comprehensive_analysis": "analysis",
+}
 INPUTS = {
     "search_pubmed": {
         "advanced_search": ("string", REQUIRED),
@@ -92,6 +112,8 @@ def test_advertised_contract(schemas, name):
         assert types == ({kind, "null"} if default is None else {kind})
         if default is not REQUIRED:
             assert prop["default"] == default
+        if key in BOUNDS:
+            assert (prop.get("minimum"), prop.get("maximum")) == BOUNDS[key]
     assert tool.outputSchema and tool.outputSchema["type"] == "object"
     Draft202012Validator.check_schema(tool.outputSchema)
     validator = Draft202012Validator(tool.outputSchema)
@@ -111,6 +133,11 @@ async def check_responses(directory):
             validator = Draft202012Validator(tools[name].outputSchema)
             validator.validate(data)
             assert not validator.is_valid({**data, "success": "yes"})
+            key = KEY_OUTPUT[name]
+            assert not validator.is_valid(
+                {field: value for field, value in data.items() if field != key}
+            )
+            assert not validator.is_valid({**data, key: None})
             return data
 
         saved = await expect("search_pubmed", advanced_search="six records")

@@ -39,3 +39,14 @@ jobs:
         if: matrix.mcp
         run: python -m pip install "mcp==${{ matrix.mcp }}"
       - run: python -m pytest -q --tb=short
+      - name: Run live PubMed checks through installed stdio client
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/pubmearch-0.3.1' && matrix.os == 'ubuntu-latest' && matrix.python == '3.13' && contains(github.event.head_commit.message, '[live-031]')
+        shell: python
+        run: |
+          import os, subprocess, sys, tomllib
+          from pathlib import Path
+          author = tomllib.loads(Path("pyproject.toml").read_text())["project"]["authors"][0]
+          env = dict(os.environ, NCBI_USER_EMAIL=author["email"], PUBMEARCH_LIVE="1")
+          subprocess.run([sys.executable, "-m", "pytest", "-v", "--tb=short",
+                          "tests/test_live_pubmed.py", "tests/test_mcp.py::test_pubmed_via_stdio",
+                          "tests/test_mcp.py::test_live_sync_via_stdio"], env=env, check=True)
