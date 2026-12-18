@@ -11,23 +11,21 @@ permissions:
   contents: read
 
 jobs:
-  fixture:
-    runs-on: ubuntu-latest
-    timeout-minutes: 4
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: "3.13"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: actions/setup-python@v6
         with:
-          python-version: "3.13"
-      - name: Capture public citation metadata
-        shell: python
-        run: |
-          import os, subprocess, sys, tomllib
-          from pathlib import Path
-          author = tomllib.loads(Path("pyproject.toml").read_text())["project"]["authors"][0]
-          result = subprocess.check_output([sys.executable, "tests/fixtures/capture_pubmed.py"],
-              env=dict(os.environ, NCBI_USER_EMAIL=author["email"]), text=True)
-          for line in result.splitlines():
-              print("FIXTURE|" + line)
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install ".[test]"
+      - run: python -m pytest -q --tb=short tests/test_golden.py tests/test_contracts.py

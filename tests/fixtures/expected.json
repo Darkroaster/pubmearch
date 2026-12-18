@@ -1,0 +1,56 @@
+{
+  "1": {
+    "title": "Formate assay in body fluids: application in methanol poisoning.",
+    "journal": "Biochemical medicine",
+    "publication_date": "1975 Jun",
+    "authors": ["Makar A B", "McMartin K E"],
+    "volume": "13", "issue": "2", "pages": "117-26",
+    "doi": "10.1016/0006-2944(75)90147-7",
+    "keywords": ["Aldehyde Oxidoreductases", "Animals", "Body Fluids"]
+  },
+  "19304878": {
+    "title": "Biopython: freely available Python tools for computational molecular biology and bioinformatics.",
+    "journal": "Bioinformatics (Oxford, England)",
+    "publication_date": "2009 Jun 01",
+    "authors": ["Cock Peter J A", "Antao Tiago"],
+    "volume": "25", "issue": "11", "pages": "1422-3",
+    "doi": "10.1093/bioinformatics/btp163",
+    "keywords": ["Computational Biology", "Databases, Factual", "Internet"]
+  },
+  "31452104": {
+    "title": "Molegro Virtual Docker for Docking.",
+    "journal": "Methods in molecular biology (Clifton, N.J.)",
+    "publication_date": "2019",
+    "authors": ["Bitencourt-Ferreira Gabriela", "de Azevedo Walter Filgueira"],
+    "volume": "2053", "issue": "", "pages": "149-167",
+    "doi": "10.1007/978-1-4939-9752-7_10",
+    "keywords": ["Binding Sites", "Cyclin-Dependent Kinase 2", "Drug Design", "Cyclin-dependent kinase 2", "Drug design", "MolDock", "Molecular docking", "Molegro Virtual Docker", "Protein-ligand interactions"]
+  },
+  "33849035": {
+    "title": "Age-Stratified Outcome in Treatment of Left Main Coronary Artery Stenosis: A NOBLE Trial Substudy.",
+    "journal": "Cardiology",
+    "publication_date": "2021",
+    "authors": ["Steigen Terje", "Holm Niels Ramsing", "NOBLE Study Investigators"],
+    "volume": "146", "issue": "4", "pages": "409-418",
+    "doi": "10.1159/000515376",
+    "keywords": ["Aged", "Coronary Artery Bypass", "Coronary Artery Disease", "Age", "Coronary artery bypass grafting", "Left main coronary artery", "Old", "Percutaneous coronary intervention"]
+  },
+  "26000488": {
+    "title": "Highly Parallel Genome-wide Expression Profiling of Individual Cells Using Nanoliter Droplets.",
+    "journal": "Cell",
+    "publication_date": "2015 May 21",
+    "authors": ["Macosko Evan Z", "Basu Anindita"],
+    "volume": "161", "issue": "5", "pages": "1202-1214",
+    "doi": "10.1016/j.cell.2015.05.002",
+    "keywords": ["Animals", "Gene Expression Profiling", "Genome-Wide Association Study"]
+  },
+  "17943180": {
+    "title": "Inhibitors of dipeptidyl peptidase IV-like activity mediate antifibrotic effects in normal and keloid-derived skin fibroblasts.",
+    "journal": "The Journal of investigative dermatology",
+    "publication_date": "2008 Apr",
+    "authors": ["Thielitz Anja", "Vetter Robert W"],
+    "volume": "128", "issue": "4", "pages": "855-66",
+    "doi": "10.1038/sj.jid.5701104",
+    "keywords": ["Actins", "Animals", "Collagen Type I"]
+  }
+}

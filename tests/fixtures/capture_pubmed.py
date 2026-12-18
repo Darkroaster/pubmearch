@@ -17,14 +17,24 @@ def retain(parent, allowed):
 
 
 def capture():
-    query = urlencode(dict(db="pubmed", id=",".join(PMIDS), retmode="xml",
-                           tool="pubmearch", email=os.environ["NCBI_USER_EMAIL"]))
-    with urlopen("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?" + query,
-                 timeout=45) as response:
+    query = urlencode(
+        dict(
+            db="pubmed",
+            id=",".join(PMIDS),
+            retmode="xml",
+            tool="pubmearch",
+            email=os.environ["NCBI_USER_EMAIL"],
+        )
+    )
+    with urlopen(
+        "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?" + query, timeout=45
+    ) as response:
         raw = response.read()
     print("Source SHA256", sha256(raw).hexdigest(), file=sys.stderr)
     root = ET.fromstring(raw)
-    assert sorted(x.text for x in root.findall("./PubmedArticle/MedlineCitation/PMID")) == sorted(PMIDS)
+    assert sorted(x.text for x in root.findall("./PubmedArticle/MedlineCitation/PMID")) == sorted(
+        PMIDS
+    )
     for article in root:
         citation = article.find("MedlineCitation")
         retain(citation, {"PMID", "Article", "MeshHeadingList", "KeywordList"})
@@ -43,7 +53,9 @@ def capture():
         retain(article.find("PubmedData"), {"ArticleIdList"})
     ET.indent(root)
     print('<?xml version="1.0" encoding="UTF-8"?>')
-    print('<!DOCTYPE PubmedArticleSet SYSTEM "https://dtd.nlm.nih.gov/ncbi/pubmed/out/pubmed_190101.dtd">')
+    print(
+        '<!DOCTYPE PubmedArticleSet SYSTEM "https://dtd.nlm.nih.gov/ncbi/pubmed/out/pubmed_190101.dtd">'
+    )
     print(ET.tostring(root, encoding="unicode"))
 
 
