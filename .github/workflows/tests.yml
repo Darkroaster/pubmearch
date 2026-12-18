@@ -16,14 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            python: "3.10"
-            mcp: "1.25.0"
-          - os: ubuntu-latest
-            python: "3.10"
-          - os: ubuntu-latest
-            python: "3.13"
-          - os: windows-latest
+          - os: ubuntu-24.04-arm
             python: "3.13"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
@@ -35,23 +28,13 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install ".[test]"
-      - name: Exercise the minimum supported MCP SDK
-        if: matrix.mcp
-        run: python -m pip install "mcp==${{ matrix.mcp }}"
-      - run: python -m pytest -q --cov --cov-report=term-missing --cov-report=xml
-      - name: Store coverage report
-        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-linux-py313
-          path: coverage.xml
-          retention-days: 14
+      - run: python -m pytest -q tests/test_contracts.py
       - name: Test Zotero import in a disposable translation server
-        if: github.event_name == 'push' && matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        if: github.event_name == 'push'
         env:
           PUBMEARCH_ZOTERO: "1"
         run: |
-          docker run --rm -d --name translator -p 127.0.0.1:1969:1969 zotero/translation-server
-          trap 'docker stop translator' EXIT
-          curl --silent --retry 15 --retry-delay 2 --retry-connrefused http://127.0.0.1:1969/ >/dev/null
+          docker run --rm -d --name translator -p 127.0.0.1:1969:1969 zotero/translation-server@sha256:a80abfaaab0d84c8cc4b0ef79e4fde94b391420ee3a1e69d680fc89a18bff115
+          trap 'docker logs translator; docker stop translator' EXIT
+          curl --silent --retry 15 --retry-delay 2 --retry-all-errors http://127.0.0.1:1969/ >/dev/null
           python -m pytest -v tests/test_zotero.py

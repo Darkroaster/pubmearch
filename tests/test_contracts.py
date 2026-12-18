@@ -213,3 +213,41 @@ async def check_errors(directory):
 
 def test_failures_leave_session_usable(tmp_path):
     asyncio.run(asyncio.wait_for(check_errors(tmp_path), 60))
+
+
+CASES = [
+    json.loads(line)
+    for line in (Path(__file__).parent / "fixtures" / "agent_tasks.jsonl")
+    .read_text(encoding="utf-8")
+    .splitlines()
+]
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda case: case["id"])
+def test_reference_trace(case, tmp_path):
+    """Keep the evaluation labels executable. A separate model run is required to score an agent."""
+
+    async def trace():
+        async with replay(tmp_path) as (session, tools):
+            context = {}
+            for step in case["steps"]:
+                args = {
+                    key: context[value[1:]]
+                    if isinstance(value, str) and value.startswith("$")
+                    else value
+                    for key, value in step["args"].items()
+                }
+                tool = tools[step["tool"]]
+                Draft202012Validator(tool.inputSchema).validate(args)
+                result = await session.call_tool(tool.name, arguments=args)
+                assert result.isError == (step["expect"].get("success") is False)
+                data = result.structuredContent
+                Draft202012Validator(tool.outputSchema).validate(data)
+                for field, expected in step["expect"].items():
+                    value = data
+                    for component in field.split("."):
+                        value = value[component]
+                    assert value == expected
+                context.update(data)
+
+    asyncio.run(asyncio.wait_for(trace(), 60))
