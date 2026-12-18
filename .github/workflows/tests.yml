@@ -2,7 +2,7 @@ name: Pubmearch tests
 
 on:
   push:
-    branches: [main, "codex/pubmearch-0.2.0"]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -33,12 +33,3 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install ".[test]"
       - run: python -m pytest -q
-      - name: Check one PubMed record through MCP (PMID 31452104)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/pubmearch-0.2.0' && matrix.os == 'ubuntu-latest' && matrix.python == '3.13' && contains(github.event.head_commit.message, '[pubmed-live]')
-        shell: python
-        run: |
-          import os, subprocess, sys, tomllib
-          from pathlib import Path
-          project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
-          env = dict(os.environ, NCBI_USER_EMAIL=project["authors"][0]["email"], PUBMEARCH_LIVE="1")
-          subprocess.run([sys.executable, "-m", "pytest", "-q", "tests/test_mcp.py::test_pubmed_via_stdio"], env=env, check=True)
