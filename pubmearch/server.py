@@ -42,7 +42,9 @@ async def _library_call(operation):
     try:
         result = await asyncio.to_thread(operation)
         return {"success": True, **result}
-    except (ValueError, OSError, sqlite3.Error, SearchError) as exc:
+    except SearchError as exc:
+        return exc.as_failure()
+    except (ValueError, OSError, sqlite3.Error) as exc:
         return {"success": False, "error": str(exc)}
 
 
@@ -78,12 +80,18 @@ async def sync_pubmed(
 
 @contracts.tool(pubmearch, contracts.Saved)
 async def import_results(filename: str) -> dict[str, Any]:
-    """Import a saved Pubmearch JSON file by name, deduplicating on PMID then DOI."""
+    """Import a Pubmearch JSON or PubMed Citation manager .nbib file by name.
+
+    Offline imports only cover the supplied file. They are not repeatable PubMed queries.
+    Use export_library with the returned run_id for JSON analysis or citation export.
+    """
     def load():
         path = (results_dir / filename).resolve()
         if (path.parent != results_dir.resolve() or path.name != filename
-                or path.suffix.lower() != ".json"):
-            raise ValueError("Choose a JSON file name in the results directory")
+                or path.suffix.lower() not in {".json", ".nbib"}):
+            raise ValueError("Choose a JSON or NBIB file name in the results directory")
+        if path.suffix.lower() == ".nbib":
+            return _library().import_nbib(path)
         return _library().import_json(path)
 
     return await _library_call(load)
@@ -168,7 +176,9 @@ async def search_pubmed(
             "total_hits": searcher.total_hits,
             "truncated": len(records) < searcher.total_hits,
         }
-    except (ValueError, SearchError) as exc:
+    except SearchError as exc:
+        return exc.as_failure()
+    except ValueError as exc:
         return {"success": False, "error": str(exc)}
     except OSError as exc:
         return {"success": False, "error": f"Could not save search results: {exc}"}

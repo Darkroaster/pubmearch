@@ -19,6 +19,7 @@ class Failure(BaseModel):
     model_config = ConfigDict(extra="allow")
     success: Literal[False]
     error: str = Field(min_length=1)
+    error_code: str | None = None
 
 
 class Success(BaseModel):

@@ -13,15 +13,30 @@ For uv users, the existing module-based launch command remains available.
 也可用 `python -m pubmearch.server` 启动。未指定 `PUBMEARCH_RESULTS_DIR` 时继续使用包内的 `pubmearch/results`。建议将结果放在虚拟环境外的可写目录。
 The module entry point still works. Set a writable directory outside the virtual environment to retain results across reinstalls. The default remains the package's `results` directory.
 
+<a id="offline"></a>
+
+## 联网诊断与离线导入 / Network diagnostics and offline import
+
+能列出工具只说明客户端能连接服务。请在实际启动 MCP 的环境里用 `31452104[PMID]` 验证检索。若宿主明确禁用联网（`CODEX_SANDBOX_NETWORK_DISABLED=1`），检索和同步会在请求前返回 `network_disabled`。此时无需重试或更换 API key。
+
+Listing tools checks the MCP connection. Verify NCBI access separately with a known PMID. For search and sync failures, check the stage (`ESearch` or `EFetch`) and optional `error_code`. For example, `dns_error` indicates name resolution failure, `tls_error` a TLS issue and `rate_limited` an HTTP 429. A failure gives no hit count.
+
+1. 用能访问 [PubMed](https://pubmed.ncbi.nlm.nih.gov/) 的浏览器运行同一检索式，保留出版日期限制。检查页面警告，通配符前至少要有 4 个字符，例如用 `LLM[tiab] OR LLMs[tiab]`。Run the same query with its publication date limits and check warnings.
+2. 通过 **Send to → Citation Manager → All results → Create file** 将文件保存到 `PUBMEARCH_RESULTS_DIR`，例如 `papers.nbib`。Save the [PubMed export](https://pubmed.ncbi.nlm.nih.gov/help/#citation-management-software) in the configured results directory.
+3. 调用 `import_results`，传入 `{"filename":"papers.nbib"}`。对比网页命中数和 `received_count`，检查去重后的 `article_count`。Compare the received record count with the website. Counts describe only the supplied file, which may be a selection.
+4. 调用 `export_library`，传入 `{"format":"json","run_id":1}`，将 1 换成上一步返回的编号。Use the returned run ID. Choose `ris` for Zotero or `json` for analysis.
+
+导入无需联网，不更新检索式的追踪记录。JSON 中 `publication_date` 对应 DP，`electronic_date` 对应 DEP。后者通常为 YYYYMMDD，缺失时留空。Imports cannot be repeated as live queries. Publication and electronic dates may differ.
+
 ## 文献库 / Local library
 
 一次性检索继续使用 `search_pubmed`。只有 `sync_pubmed` 和 `import_results` 会把文献写入本地 SQLite 数据库。已有 JSON 文件不会自动导入。
-Use `search_pubmed` for standalone files, `sync_pubmed` to track a query, or `import_results` to ingest an existing JSON file. No background jobs run.
+Use `search_pubmed` for standalone files, `sync_pubmed` to track a query, or `import_results` to ingest an existing JSON or PubMed NBIB file. No background jobs run.
 
 | MCP 工具 / Tool | 用法 / Usage |
 | --- | --- |
 | `sync_pubmed` | 提供 `advanced_search` 和可选日期，或单独提供 `repeat_run_id` 重跑检索。Use `refresh=true` to refetch cached metadata. |
-| `import_results` | 输入结果目录内的 JSON 文件名 `filename`。Imports v0.2.0 JSON without contacting NCBI. |
+| `import_results` | 输入结果目录内的文件名 `filename`。Imports Pubmearch JSON (including v0.2.0) or PubMed Citation Manager .nbib offline. |
 | `library_history` | 最近的成功记录、检索式或文件名、UTC 时间和计数。Returns run IDs and library size. |
 | `list_articles` | 浏览全库或指定 `run_id` 的文献。Browse citation metadata with `limit` (1–100) and `offset`, also available on history. |
 | `export_library` | `format` 可选 `ris`（默认）、`bibtex`、`json`。Save the library or a run snapshot. An empty selection returns a null filename. |
